@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createReadStream, statSync } from 'node:fs';
 import {officialReleaseFlags,validateCommercialPublicOrigin} from './release-approval.mjs';
 import { readFileSync, appendFileSync, existsSync, mkdirSync, openSync, closeSync, chmodSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
@@ -375,6 +376,7 @@ const files = {
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/assets/screens.svg': ['assets/screens.svg', 'image/svg+xml'],
   '/assets/brand.jpg': ['assets/brand.jpg', 'image/jpeg'],
+  '/assets/apresentacao-iattom.jpg': ['assets/apresentacao-iattom.jpg', 'image/jpeg'],
   '/favicon.svg': ['assets/favicon.svg', 'image/svg+xml']
 };
 const server = http.createServer(async (req, res) => {
@@ -508,6 +510,34 @@ const server = http.createServer(async (req, res) => {
     } catch { return send(res, 400, { error: 'Não foi possível processar o e-mail.' }); }
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Método não permitido' });
+
+  if (path === '/assets/apresentacao-iattom.mp4') {
+    const videoPath = join(import.meta.dirname, 'assets', 'apresentacao-iattom.mp4');
+    const size = statSync(videoPath).size;
+    const range = req.headers.range;
+    const match = range?.match(/^bytes=(\d*)-(\d*)$/);
+    if (range && !match) {
+      res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+      return res.end();
+    }
+    const suffix = match && !match[1] && match[2] ? Number(match[2]) : null;
+    const start = suffix !== null ? Math.max(0, size - suffix) : match?.[1] ? Number(match[1]) : 0;
+    const end = suffix !== null ? size - 1 : match?.[2] ? Number(match[2]) : size - 1;
+    if (start > end || end >= size || suffix === 0) {
+      res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+      return res.end();
+    }
+    res.writeHead(match ? 206 : 200, {
+      'Content-Type': 'video/mp4',
+      'Content-Length': end - start + 1,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+      ...(match ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {})
+    });
+    if (req.method === 'HEAD') return res.end();
+    return createReadStream(videoPath, { start, end }).pipe(res);
+  }
 
   if(Object.hasOwn(MEDIA_IMAGES,path)){
     try{
