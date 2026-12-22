@@ -51,7 +51,12 @@ export function createLab({token, origin, publicKey, send, clock=Date.now, sleep
       res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",'Permissions-Policy':'camera=(), microphone=(), geolocation=()'});
       res.end(type.startsWith('application/json')?JSON.stringify(value):value);
     };
-    const path=req.url;
+    let path;
+    try { path=new URL(req.url,'https://lab.invalid').pathname; } catch { return reply(400,{error:'Endereço inválido'}); }
+    if(req.method==='GET' && (path==='/' || path===scope.slice(0,-1))) {
+      res.writeHead(302,{'Location':scope,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+      return res.end();
+    }
     if(req.method==='GET' && path==='/health') return reply(200,{ok:true,lab:true});
     if(clock()>=expiry) { subscriber=null; return reply(410,{error:'Sessão de teste encerrada.'}); }
     if(req.method==='GET' && assets.has(path)) {

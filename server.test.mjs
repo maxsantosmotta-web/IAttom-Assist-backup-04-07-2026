@@ -22,6 +22,12 @@ test('isolamento HTTP, cinco tipos, autorização, validação, limite, revogaç
     assert.equal(worker.status,200);assert.equal(worker.headers.get('cache-control'),'no-store');assert.equal(worker.headers.get('service-worker-allowed'),null);
     assert.match(await worker.text(),/\[TESTE\]/);
     assert.equal((await fetch(root+'/admin-alertas/')).status,200);
+    for(const path of ['/','/admin-alertas','/admin-alertas/?utm_source=chatgpt','/admin-alertas?utm_source=chatgpt']){
+      const result=await fetch(root+path);
+      assert.equal(result.status,200);
+      assert.match(await result.text(),/Teste de notificações/);
+    }
+    assert.equal((await fetch(root+'/admin-alertas/app.js?v=2')).status,200);
   });
   await t.test('bloqueia sem código ou origem correta',async()=>{
     assert.equal((await request('config',{}, {Authorization:'Bearer errada'})).status,403);
