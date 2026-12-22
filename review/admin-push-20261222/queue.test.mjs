@@ -1,7 +1,8 @@
 import test from 'node:test';
+import {createECDH} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {validateSubscription,deviceId,observe,deliverOne} from './queue.mjs';
-const key=Buffer.concat([Buffer.from([4]),Buffer.alloc(64)]).toString('base64url');
+const key=createECDH('prime256v1').generateKeys().toString('base64url');
 const sub={endpoint:'https://fcm.googleapis.com/fcm/send/fake',keys:{p256dh:key,auth:Buffer.alloc(16).toString('base64url')}};
 test('inscrição aceita somente endpoint Google FCM e rejeita URL interna e chaves inválidas',()=>{
   assert.equal(validateSubscription(sub).endpoint,sub.endpoint);
