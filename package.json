@@ -1,1 +1,1 @@
-{"name":"iattom-push-lab","private":true,"type":"module","version":"0.1.0","engines":{"node":">=22"},"scripts":{"start":"node index.mjs","test":"node --test *.test.mjs"},"dependencies":{"web-push":"3.6.7"}}
+{"name":"iattom-db-lab","private":true,"type":"module","version":"0.2.0","engines":{"node":">=22"},"scripts":{"start":"node index.mjs","test":"node --test db-validation/*.test.mjs"},"dependencies":{"pg":"8.16.3"}}
