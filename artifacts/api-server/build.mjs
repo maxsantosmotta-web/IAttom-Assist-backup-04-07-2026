@@ -42,6 +42,7 @@ async function buildAll() {
     external: [
       "*.node",
       "sharp",
+      "web-push",
       "better-sqlite3",
       "sqlite3",
       "canvas",

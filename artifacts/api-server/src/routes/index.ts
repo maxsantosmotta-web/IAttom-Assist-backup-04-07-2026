@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import adminPushRouter from "./adminPush.js";
 import healthRouter from "./health.js";
 import projectsRouter from "./projects.js";
 import historyRouter from "./history.js";
@@ -60,6 +61,7 @@ router.use(projectsRouter);
 router.use(historyRouter);
 router.use(dashboardRouter);
 router.use(authRouter);
+router.use(adminPushRouter);
 // Precisa vir antes de qualquer roteador legado que também responda /admin/analytics.
 router.use(adminAnalyticsCanonicalRouter);
 router.use(adminOperationalReadOnlyRouter);

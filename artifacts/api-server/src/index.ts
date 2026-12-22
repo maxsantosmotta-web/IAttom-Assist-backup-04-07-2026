@@ -127,3 +127,6 @@ server.on("error", (err) => {
   logger.error({ err }, "Error listening on port");
   process.exit(1);
 });
+
+// Independent optional notification service: never block existing startup.
+if(process.env.ADMIN_PUSH_ENABLED==="true") void import("./lib/adminPush/runtime.js").then(m=>m.startAdminPush()).catch(()=>logger.warn("Admin push unavailable"));

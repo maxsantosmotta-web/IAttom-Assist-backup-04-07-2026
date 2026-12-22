@@ -27,7 +27,8 @@
     "pino-http": "^9",
     "resend": "^4.0.0",
     "stripe": "^22.1.0",
-    "stripe-replit-sync": "^1.0.0"
+    "stripe-replit-sync": "^1.0.0",
+    "web-push": "3.6.7"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
