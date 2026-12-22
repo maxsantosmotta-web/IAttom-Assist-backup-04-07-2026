@@ -1,4 +1,4 @@
-import {createHash} from 'node:crypto';
+import {createHash,ECDH} from 'node:crypto';
 import {classify} from './events.mjs';
 
 // Restrição de endpoints para evitar SSRF: apenas serviços push conhecidos, HTTPS, 443.
@@ -9,15 +9,17 @@ export function validateSubscription(input) {
   const keys=input.keys;
   function b64(value,size){return typeof value==='string'&&/^[A-Za-z0-9_-]+$/.test(value)&&Buffer.from(value,'base64url').length===size&&Buffer.from(value,'base64url').toString('base64url')===value}
   if(!b64(keys?.p256dh,65)||Buffer.from(keys.p256dh,'base64url')[0]!==4||!b64(keys?.auth,16))throw Error('invalid_keys');
+  try{ECDH.convertKey(Buffer.from(keys.p256dh,'base64url'),'prime256v1',undefined,undefined,'uncompressed')}catch{throw Error('invalid_keys')}
   return {endpoint:u.href,expirationTime:null,keys:{p256dh:keys.p256dh,auth:keys.auth}};
 }
 export const deviceId=sub=>createHash('sha256').update(sub.endpoint).digest('hex');
 export async function enroll(pool, ownerClerkId, input) {
   const sub=validateSubscription(input);
   const id=deviceId(sub);
-  await pool.query(`INSERT INTO iattom_admin_push.device(device_id,owner_clerk_id,subscription) VALUES($1,$2,$3)
+  const result=await pool.query(`INSERT INTO iattom_admin_push.device(device_id,owner_clerk_id,subscription) VALUES($1,$2,$3)
     ON CONFLICT(device_id) DO UPDATE SET subscription=EXCLUDED.subscription,enabled=true,updated_at=now()
     WHERE iattom_admin_push.device.owner_clerk_id=EXCLUDED.owner_clerk_id`,[id,ownerClerkId,JSON.stringify(sub)]);
+  if(result.rowCount!==1)throw Error('device_owner_mismatch');
   return id;
 }
 export async function observe(pool, normalized) {
