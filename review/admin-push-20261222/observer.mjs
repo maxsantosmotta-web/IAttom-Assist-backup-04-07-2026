@@ -1,5 +1,6 @@
 import {stripeEvent,clerkRegistration,googlePlayEvent} from './provider-events.mjs';
 import {observe} from './queue.mjs';
+import {proveStripeEvent} from './provider-proof.mjs';
 const OWNER='maxsantosmotta@gmail.com';
 const MINUTE=60000;
 const TYPES=['checkout.session.completed','checkout.session.async_payment_succeeded','invoice.payment_succeeded','invoice.paid'];
@@ -26,7 +27,7 @@ export async function pollWindow({pool,source,read,now=Date.now()}) {
 export function stripeReader(stripe){
   return async function*(start,end){
     for await(const e of stripe.events.list({types:TYPES,created:{gte:Math.floor(start.getTime()/1000),lte:Math.floor(end.getTime()/1000)},limit:100})){
-      yield stripeEvent(e);
+      if(await proveStripeEvent(e,stripe))yield stripeEvent(e);
     }
   }
 }
