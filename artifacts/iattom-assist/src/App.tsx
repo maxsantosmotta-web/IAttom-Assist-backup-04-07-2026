@@ -50,6 +50,7 @@ const Facebook = lazy(() => import("@/pages/dashboard/Facebook").then((m) => ({ 
 const Instagram = lazy(() => import("@/pages/dashboard/Instagram").then((m) => ({ default: m.Instagram })));
 const CreateAd = lazy(() => import("@/pages/dashboard/CreateAd").then((m) => ({ default: m.CreateAd })));
 
+const AdminPushPage = lazy(() => import("@/pages/admin/AdminPushPage"));
 const AdminOverview = lazy(() => import("@/pages/admin/AdminOverview").then((m) => ({ default: m.AdminOverview })));
 const AdminUsers = lazy(() => import("@/pages/admin/AdminUsers").then((m) => ({ default: m.AdminUsers })));
 const AdminAnalytics = lazy(() => import("@/pages/admin/AdminAnalytics").then((m) => ({ default: m.AdminAnalytics })));
@@ -167,6 +168,8 @@ function ProtectedAdmin() {
   return <>
     <Show when="signed-in"><AdminGuard><AdminLayout><Suspense fallback={<PageLoader />}><Switch>
       <Route path="/admin" component={AdminOverview} />
+      <Route path="/admin/alertas" component={AdminPushPage} />
+      <Route path="/admin/alertas/" component={AdminPushPage} />
       <Route path="/admin/users" component={AdminUsers} />
       <Route path="/admin/analytics" component={AdminAnalytics} />
       <Route path="/admin/activity" component={AdminActivity} />
