@@ -1,0 +1,6 @@
+LABORATÓRIO IATTOM ASSIST — ISOLADO, NÃO É PRODUÇÃO
+Não conecta Clerk, Stripe, Google Play, PostgreSQL nem qualquer API do IAttom. Não modifica pagamentos, créditos, cadastro, layout ou service worker principal. Os cinco alertas são simulações, prefixadas [TESTE].
+Node 22+, npm install, npm test. Para iniciar: configure LAB_TOKEN (valor aleatório de pelo menos 24 caracteres) e LAB_PUBLIC_ORIGIN (origem HTTPS sem barra final; ou RAILWAY_PUBLIC_DOMAIN), npm start.
+Use /admin-alertas/ no Chrome do dispositivo; informe o código privado, permita notificações e envie os cinco tipos, um por vez. Confira com navegador em segundo plano. Uma inscrição por vez, máximo 20 envios, expira após seis horas, chaves VAPID e inscrição temporárias em memória. Reinício exige recadastrar. Não há pagamento real.
+Os testes automatizados usam transporte simulado, não comprovam entrega real pelo FCM nem compatibilidade com o aplicativo instalado.
+Após testar, desative o laboratório. Para produção, ainda são necessários adaptadores para eventos realmente confirmados, autorização administrativa existente, fila persistente deduplicada, credenciais VAPID próprias, validação no dispositivo, regressão de cadastro/pagamentos e aprovação de publicação.
