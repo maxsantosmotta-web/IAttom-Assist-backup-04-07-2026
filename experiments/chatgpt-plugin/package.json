@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node server-official.js",
     "start:official": "node server-official.js",
-    "test": "node --test production-transport.test.js"
+    "test": "node --test production-transport.test.js catalog-smoke.test.js"
   },
   "dependencies": {
     "@clerk/express": "^2.1.98",

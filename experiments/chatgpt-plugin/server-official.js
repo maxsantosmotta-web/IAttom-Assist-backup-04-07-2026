@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { createIattomClient } from "./iattom-client.js";
 import { publicCatalog } from "./catalog.js";
+import { oauthRecovery, upstreamOauthRecovery } from "./oauth-recovery.js";
 import express from "express";
 import cors from "cors";
 import { z } from "zod";
@@ -59,24 +60,30 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
   });
   function createServer(publicMode = false) {
     const server = new McpServer({ name: "iattom-assist", version: "1.0.0" });
-    server.registerTool("conhecer_iattom", {
+    const toolResourceUrl = publicMode ? new URL("/mcp-public", resourceUrl).href : resourceUrl;
+    // All tools except the explicitly public catalog require OAuth.
+    const registerTool = (name, config, handler) => server.registerTool(name, {
+      ...config,
+      _meta: { ...config._meta, securitySchemes: name === "conhecer_iattom" ? [{ type: "noauth" }] : [{ type: "oauth2", scopes: ["profile"] }] },
+    }, handler);
+    registerTool("conhecer_iattom", {
       title: "Conhecer o IAttom Assist",
       description: "Mostra informações públicas do IAttom Assist. Não acessa contas ou funções pagas.",
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       _meta: { securitySchemes: [{ type: "noauth" }] },
     }, async () => ({ content: [{ type: "text", text: JSON.stringify(publicCatalog) }] }));
-    server.registerTool("consultar_minha_conta", {
+    registerTool("consultar_minha_conta", {
       title: "Consultar minha conta IAttom",
       description: "Consulta o plano e o saldo da conta IAttom conectada. Somente leitura; não consome créditos.",
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, async (_args, { authInfo }) => {
-      if (!isClerkAuthInfo(authInfo)) {
-        return { content: [{ type: "text", text: "Conecte sua conta IAttom para consultar o plano." }], isError: true };
-      }
+      if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
       try {
         const response = await createIattomClient({ baseUrl: accountApiUrl, token: authInfo.token })("/api/chatgpt/account");
+        const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+        if (authFailure) return authFailure;
         if (!response.ok) {
           const message = response.status === 404 ? "Conta IAttom não encontrada." :
             response.status === 401 || response.status === 403 ? "Autorização da conta inválida." :
@@ -97,17 +104,17 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
         return { content: [{ type: "text", text: "Não foi possível consultar a conta agora." }], isError: true };
       }
     });
-    server.registerTool("listar_meus_projetos", {
+    registerTool("listar_meus_projetos", {
       title: "Listar meus projetos IAttom",
       description: "Lista até 20 projetos recentes da conta IAttom conectada. Somente leitura; não consome créditos.",
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, async (_args, { authInfo }) => {
-      if (!isClerkAuthInfo(authInfo)) {
-        return { content: [{ type: "text", text: "Conecte sua conta IAttom para consultar os projetos." }], isError: true };
-      }
+      if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
       try {
         const response = await createIattomClient({ baseUrl: process.env.IATTOM_OPERATION_API_URL || accountApiUrl, token: authInfo.token })("/api/chatgpt/projects");
+        const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+        if (authFailure) return authFailure;
         if (!response.ok) {
           const message = response.status === 401 || response.status === 403
             ? "Autorização da conta inválida."
@@ -121,17 +128,17 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
         return { content: [{ type: "text", text: "Não foi possível consultar os projetos agora." }], isError: true };
       }
     });
-    server.registerTool("listar_meus_prompts", {
+    registerTool("listar_meus_prompts", {
       title: "Listar meus prompts salvos IAttom",
       description: "Lista até 20 prompts salvos da conta conectada. Exige acesso ao módulo Criar Prompt. Somente leitura; não consome créditos.",
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, async (_args, { authInfo }) => {
-      if (!isClerkAuthInfo(authInfo)) {
-        return { content: [{ type: "text", text: "Conecte sua conta IAttom para consultar os prompts." }], isError: true };
-      }
+      if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
       try {
         const response = await createIattomClient({ baseUrl: process.env.IATTOM_OPERATION_API_URL || accountApiUrl, token: authInfo.token })("/api/chatgpt/prompts");
+        const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+        if (authFailure) return authFailure;
         if (!response.ok) {
           const message = response.status === 403 ? "Plano necessário para acessar Criar Prompt." :
             response.status === 401 ? "Autorização da conta inválida." :
@@ -146,17 +153,17 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
       }
     });
 
-    server.registerTool("consultar_uso_iattom_help", {
+    registerTool("consultar_uso_iattom_help", {
       title: "Consultar uso do IAttom Help",
       description: "Consulta elegibilidade e custo em créditos gerais do IAttom Help sem enviar mensagens ou consumir créditos.",
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, async (_args, { authInfo }) => {
-      if (!isClerkAuthInfo(authInfo)) {
-        return { content: [{ type: "text", text: "Conecte sua conta IAttom." }], isError: true };
-      }
+      if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
       try {
         const response = await createIattomClient({ baseUrl: process.env.IATTOM_OPERATION_API_URL || accountApiUrl, token: authInfo.token })("/api/chatgpt/help/usage");
+        const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+        if (authFailure) return authFailure;
         if (!response.ok) return { content: [{ type: "text", text: "Consulta do IAttom Help indisponível." }], isError: true };
         const data = await response.json();
         if (typeof data.canUse !== "boolean" || typeof data.creditCost !== "number") {
@@ -167,17 +174,17 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
         return { content: [{ type: "text", text: "Consulta do IAttom Help indisponível." }], isError: true };
       }
     });
-    server.registerTool("listar_minha_biblioteca", {
+    registerTool("listar_minha_biblioteca", {
       title: "Consultar minha biblioteca IAttom",
       description: "Lista até 20 materiais salvos na biblioteca da conta conectada. Somente leitura, sem consumo de créditos.",
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, async (_args, { authInfo }) => {
-      if (!isClerkAuthInfo(authInfo)) {
-        return { content: [{ type: "text", text: "Conecte sua conta IAttom para consultar a biblioteca." }], isError: true };
-      }
+      if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
       try {
         const response = await createIattomClient({ baseUrl: process.env.IATTOM_OPERATION_API_URL || accountApiUrl, token: authInfo.token })("/api/chatgpt/library");
+        const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+        if (authFailure) return authFailure;
         if (!response.ok) {
           return { content: [{ type: "text", text: response.status === 401 || response.status === 403
             ? "Autorização da conta inválida." : "Não foi possível consultar a biblioteca agora." }], isError: true };
@@ -190,18 +197,18 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
       }
     });
 
-    server.registerTool("consultar_disponibilidade_modulo", {
+    registerTool("consultar_disponibilidade_modulo", {
       title: "Consultar disponibilidade de módulo IAttom",
       description: "Verifica sem executar se plano e saldo permitem solicitar um módulo. É uma prévia, não reserva créditos nem garante geração.",
       inputSchema: { feature: z.enum(["product_discovery", "product_validation", "campaign", "content", "video_script", "prompt_creation", "creativeImage1", "creativeImage2", "creativeImage3"]) },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, async ({ feature }, { authInfo }) => {
-      if (!isClerkAuthInfo(authInfo)) {
-        return { content: [{ type: "text", text: "Conecte sua conta IAttom para verificar a disponibilidade." }], isError: true };
-      }
+      if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
       try {
         // Preflight must use the same configured environment as operational execution.
         const response = await createIattomClient({ baseUrl: process.env.IATTOM_OPERATION_API_URL || accountApiUrl, token: authInfo.token })(`/api/chatgpt/operations/preflight/${feature}`);
+        const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+        if (authFailure) return authFailure;
         if (!response.ok) {
           // Expose only documented error codes, never arbitrary upstream data.
           const body = await response.json().catch(() => ({}));
@@ -230,25 +237,25 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
         throw new Error("The official HTTPS account API origin is required");
       }
 
-      server.registerTool("consultar_status_iattom_help", {
+      registerTool("consultar_status_iattom_help", {
         title: "Consultar resposta anterior do IAttom Help",
         description: "Recupera a resposta de uma solicitação anterior do IAttom Help sem gerar novamente nem cobrar créditos.",
         inputSchema: { requestId: z.string().regex(/^[A-Za-z0-9_-]{16,72}$/) },
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       }, async ({ requestId }, { authInfo }) => {
-        if (!isClerkAuthInfo(authInfo)) {
-          return { content: [{ type: "text", text: "Conecte sua conta IAttom." }], isError: true };
-        }
+        if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
         try {
           const response = await createIattomClient({ baseUrl: operationsBase.origin, token: authInfo.token })(
             `/api/chatgpt/help/status/${requestId}`);
+            const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+            if (authFailure) return authFailure;
           const data = await response.json();
           return { content: [{ type: "text", text: JSON.stringify(data) }], ...(response.ok ? { structuredContent: data } : { isError: true }) };
         } catch {
           return { content: [{ type: "text", text: "Não foi possível recuperar a resposta do Help." }], isError: true };
         }
       });
-      server.registerTool("perguntar_ao_iattom_help", {
+      registerTool("perguntar_ao_iattom_help", {
         title: "Perguntar ao IAttom Help",
         description: "Consulta o assistente de suporte interno original do IAttom. Desconta o custo real em créditos gerais apenas quando a resposta é concluída e salva na biblioteca do ambiente autorizado.",
         inputSchema: {
@@ -257,19 +264,19 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       }, async ({ message, requestId }, { authInfo }) => {
-        if (!isClerkAuthInfo(authInfo)) {
-          return { content: [{ type: "text", text: "Conecte sua conta IAttom." }], isError: true };
-        }
+        if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
         try {
           const response = await createIattomClient({ baseUrl: operationsBase.origin, token: authInfo.token, allowWrites: true })(
             "/api/chatgpt/help/execute", { method: "POST", body: { message, requestId } });
+            const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+            if (authFailure) return authFailure;
           const data = await response.json();
           return { content: [{ type: "text", text: JSON.stringify(data) }], ...(response.ok ? { structuredContent: data } : { isError: true }) };
         } catch {
           return { content: [{ type: "text", text: "Não foi possível confirmar a resposta do Help. Consulte o registro original antes de repetir." }], isError: true };
         }
       });
-      server.registerTool("iniciar_efeito_video_iattom", {
+      registerTool("iniciar_efeito_video_iattom", {
         title: "Gerar Vídeo com Efeito",
         description: "Inicia a animação de uma imagem já salva na biblioteca IAttom. Utiliza o saldo independente de vídeos, sem débito até a entrega final. Somente ambiente autorizado.",
         inputSchema: {
@@ -281,48 +288,48 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
       }, async (args, { authInfo }) => {
-        if (!isClerkAuthInfo(authInfo)) {
-          return { content: [{ type: "text", text: "Conecte sua conta IAttom." }], isError: true };
-        }
+        if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
         try {
           const response = await createIattomClient({ baseUrl: operationsBase.origin, token: authInfo.token, allowWrites: true })(
             "/api/chatgpt/video/submit", { method: "POST", body: args });
+            const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+            if (authFailure) return authFailure;
           const data = await response.json();
           return { content: [{ type: "text", text: JSON.stringify(data) }], ...(response.ok ? { structuredContent: data } : { isError: true }) };
         } catch {
           return { content: [{ type: "text", text: "Não foi possível confirmar o envio. Consulte o status pela mesma chave antes de tentar novamente." }], isError: true };
         }
       });
-      server.registerTool("consultar_status_efeito_video_iattom", {
+      registerTool("consultar_status_efeito_video_iattom", {
         title: "Consultar processamento de Vídeo com Efeito",
         description: "Consulta a geração pela chave original sem criar novo vídeo ou consumir créditos.",
         inputSchema: { requestId: z.string().regex(/^[A-Za-z0-9_-]{16,72}$/) },
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       }, async ({ requestId }, { authInfo }) => {
-        if (!isClerkAuthInfo(authInfo)) {
-          return { content: [{ type: "text", text: "Conecte sua conta IAttom." }], isError: true };
-        }
+        if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
         try {
           const response = await createIattomClient({ baseUrl: operationsBase.origin, token: authInfo.token })(
             `/api/chatgpt/video/status/${requestId}`);
+            const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+            if (authFailure) return authFailure;
           const data = await response.json();
           return { content: [{ type: "text", text: JSON.stringify(data) }], ...(response.ok ? { structuredContent: data } : { isError: true }) };
         } catch {
           return { content: [{ type: "text", text: "Não foi possível consultar o processamento." }], isError: true };
         }
       });
-      server.registerTool("receber_efeito_video_iattom", {
+      registerTool("receber_efeito_video_iattom", {
         title: "Receber Vídeo com Efeito finalizado",
         description: "Entrega o vídeo pronto, com desconto único do saldo de vídeos e salvamento na biblioteca. Apenas para solicitações já iniciadas no ambiente autorizado.",
         inputSchema: { requestId: z.string().regex(/^[A-Za-z0-9_-]{16,72}$/) },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
       }, async ({ requestId }, { authInfo }) => {
-        if (!isClerkAuthInfo(authInfo)) {
-          return { content: [{ type: "text", text: "Conecte sua conta IAttom." }], isError: true };
-        }
+        if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
         try {
           const response = await createIattomClient({ baseUrl: operationsBase.origin, token: authInfo.token, allowWrites: true })(
             "/api/chatgpt/video/collect", { method: "POST", body: { requestId } });
+            const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+            if (authFailure) return authFailure;
           const data = await response.json();
           return { content: [{ type: "text", text: JSON.stringify(data) }], ...(response.ok ? { structuredContent: data } : { isError: true }) };
         } catch {
@@ -334,6 +341,8 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
         const content = [{ type: "text", text: JSON.stringify(data) }];
         if (!id || (!explicitId && !data.hasImages && !data.imageCount && !data.result?.concepts)) return {content, structuredContent:data};
         const response = await createIattomClient({baseUrl:operationsBase.origin,token})(`/api/chatgpt/operations/assets/${id}`);
+        const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+        if (authFailure) return authFailure;
         if (!response.ok) return {content:[...content,{type:"text",text:"Arquivo visual indisponível. Não gere novamente; consulte o material salvo."}],isError:true};
         const payload = await response.json();
         const links = [];
@@ -353,28 +362,28 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
         if (links.length) content.push({type:"text",text:JSON.stringify({downloads:links,instruction:"Apresente os links de download ao usuário. São de uso único, expiram em cinco minutos; não compartilhe com terceiros."})});
         return {content,structuredContent:{...data,downloads:links}};
       }
-      server.registerTool("recuperar_imagens_iattom", {
+      registerTool("recuperar_imagens_iattom", {
         title:"Recuperar imagens IAttom",
         description:"Recupera imagens de um material existente pelo ID da biblioteca, sem gerar ou cobrar novamente.",
         inputSchema:{id:z.string().regex(/^chatgpt-[a-f0-9]{64}$/)},
         annotations:{readOnlyHint: true, destructiveHint: false, openWorldHint: false},
       }, async ({id},{authInfo}) => {
-        if (!isClerkAuthInfo(authInfo)) return {content:[{type:"text",text:"Conecte sua conta IAttom."}],isError:true};
+        if (!isClerkAuthInfo(authInfo)) return oauthRecovery(toolResourceUrl);
         try {return await deliverOperationAssets({projectId:id},authInfo.token,id);}
         catch {return {content:[{type:"text",text:"Não foi possível recuperar as imagens."}],isError:true};}
       });
-      server.registerTool("consultar_status_operacao_iattom", {
+      registerTool("consultar_status_operacao_iattom", {
         title: "Consultar status de operação IAttom",
         description: "Recupera o resultado de uma solicitação de geração pela mesma chave, sem regenerar nem descontar créditos adicionais.",
         inputSchema: { requestId: z.string().regex(/^[A-Za-z0-9_-]{16,72}$/) },
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       }, async ({ requestId }, { authInfo }) => {
-        if (!isClerkAuthInfo(authInfo)) {
-          return { content: [{ type: "text", text: "Conecte sua conta IAttom para consultar a operação." }], isError: true };
-        }
+        if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
         try {
           const response = await createIattomClient({ baseUrl: operationsBase.origin, token: authInfo.token })(
             `/api/chatgpt/operations/status/${requestId}`);
+            const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+            if (authFailure) return authFailure;
           const data = await response.json();
           if (!response.ok) {
             return { content: [{ type: "text", text: JSON.stringify({ error: data.error ?? "status_unavailable", status: response.status }) }], isError: true };
@@ -384,15 +393,17 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
           return { content: [{ type: "text", text: "Não foi possível recuperar o status agora." }], isError: true };
         }
       });
-      server.registerTool("salvar_material_iattom", {
+      registerTool("salvar_material_iattom", {
         title: "Salvar material no IAttom",
         description: "Salva um resultado já gerado somente após solicitação explícita do usuário. Use a mesma requestId da geração. Não gera novamente nem cobra créditos.",
         inputSchema: { requestId: z.string().regex(/^[A-Za-z0-9_-]{16,72}$/) },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       }, async ({ requestId }, { authInfo }) => {
-        if (!isClerkAuthInfo(authInfo)) return { content: [{ type: "text", text: "Conecte sua conta IAttom." }], isError: true };
+        if (!isClerkAuthInfo(authInfo)) return oauthRecovery(toolResourceUrl);
         try {
           const response = await createIattomClient({ baseUrl: operationsBase.origin, token: authInfo.token, allowWrites: true })("/api/chatgpt/operations/save", { method: "POST", body: { requestId } });
+          const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+          if (authFailure) return authFailure;
           const data = await response.json();
           return { content: [{ type: "text", text: JSON.stringify(data) }], ...(response.ok ? { structuredContent: data } : { isError: true }) };
         } catch {
@@ -400,12 +411,12 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
         }
       });
       const executeModule = async ({ feature, input, requestId }, { authInfo }) => {
-        if (!isClerkAuthInfo(authInfo)) {
-          return { content: [{ type: "text", text: "Conecte sua conta IAttom para executar o módulo." }], isError: true };
-        }
+        if (!isClerkAuthInfo(authInfo)) { return oauthRecovery(toolResourceUrl); }
         try {
           const response = await createIattomClient({ baseUrl: operationsBase.origin, token: authInfo.token, allowWrites: true })(
             "/api/chatgpt/operations/execute", { method: "POST", body: { feature, input, requestId } });
+            const authFailure = await upstreamOauthRecovery(response, toolResourceUrl);
+            if (authFailure) return authFailure;
           const data = await response.json();
           if (!response.ok) {
             return { content: [{ type: "text", text: JSON.stringify({ error: data.error ?? "operation_failed", status: response.status }) }], isError: true };
@@ -416,7 +427,7 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
         }
       };
       if (!publicMode) {
-        server.registerTool("executar_modulo_iattom", {
+        registerTool("executar_modulo_iattom", {
         title: "Executar módulo IAttom",
         description: "Executa um módulo existente no IAttom com pedido explícito e chave única. input por feature: product_discovery {query,niche?,priceRange?,targetMarket?}; product_validation {productName,description?,targetMarket?,pricePoint?}; campaign {product,audience?,goal?,mode?,platforms?,budget?,productType?}; content {topic,tone?,contentTypes?,additionalContext?}; video_script {product,format?,duration?,hook?,style?}; prompt_creation {tipo,subject}; creativeImage1/2/3 {prompt,platform,selectedFormats}, com respectivamente 1/2/3 formatos distintos compatíveis com a plataforma. A API original valida os dados, permissões e créditos. Entregue o resultado ao usuário; não salve sem solicitação explícita.",
         inputSchema: {
@@ -430,55 +441,55 @@ export function startOfficial(port = Number(process.env.PORT ?? 8787), host = "1
         const required = z.string().trim().min(1);
         const optional = z.string().optional();
         const requestId = z.string().regex(/^[A-Za-z0-9_-]{16,72}$/);
-        server.registerTool("buscar_produtos_iattom", {
+        registerTool("buscar_produtos_iattom", {
           title: "Buscar produtos",
           description: "Pesquisa ideias de produtos. Consome créditos do IAttom na entrega bem-sucedida. Execute somente após pedido explícito e confirmação do custo consultado. Não salve sem solicitação. Reutilize a chave original em tentativas de recuperação.",
           inputSchema: {input: z.object({query: required, niche: optional, priceRange: optional, targetMarket: optional}).strict(), requestId},
           annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true},
         }, (args, context) => executeModule({...args, feature: "product_discovery"}, context));
-        server.registerTool("validar_produto_iattom", {
+        registerTool("validar_produto_iattom", {
           title: "Validar produto",
           description: "Analisa uma ideia de produto. Consome créditos do IAttom na entrega bem-sucedida. Execute somente após pedido explícito e confirmação do custo consultado. Não salve sem solicitação. Reutilize a chave original em tentativas de recuperação.",
           inputSchema: {input: z.object({productName: required, description: optional, targetMarket: optional, pricePoint: optional}).strict(), requestId},
           annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true},
         }, (args, context) => executeModule({...args, feature: "product_validation"}, context));
-        server.registerTool("criar_campanha_iattom", {
+        registerTool("criar_campanha_iattom", {
           title: "Criar campanha",
           description: "Gera campanha de marketing, sem publicar. Consome créditos do IAttom na entrega bem-sucedida. Execute somente após pedido explícito e confirmação do custo consultado. Não salve sem solicitação. Reutilize a chave original em tentativas de recuperação.",
           inputSchema: {input: z.object({product: required, audience: optional, goal: optional, mode: optional, platforms: z.array(z.string()).optional(), budget: optional, productType: z.enum(['Digital','Físico','Serviço']).optional()}).strict(), requestId},
           annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true},
         }, (args, context) => executeModule({...args, feature: "campaign"}, context));
-        server.registerTool("criar_conteudo_iattom", {
+        registerTool("criar_conteudo_iattom", {
           title: "Criar conteúdo",
           description: "Gera conteúdo de marketing. Consome créditos do IAttom na entrega bem-sucedida. Execute somente após pedido explícito e confirmação do custo consultado. Não salve sem solicitação. Reutilize a chave original em tentativas de recuperação.",
           inputSchema: {input: z.object({topic: required, tone: optional, contentTypes: z.array(z.enum(['blog','social','email','tweetThread','smsText','seoTitle','seoDescription'])).min(1).optional(), additionalContext: optional}).strict(), requestId},
           annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true},
         }, (args, context) => executeModule({...args, feature: "content"}, context));
-        server.registerTool("criar_roteiro_iattom", {
+        registerTool("criar_roteiro_iattom", {
           title: "Criar roteiro",
           description: "Gera roteiro de vídeo, sem gerar vídeo. Consome créditos do IAttom na entrega bem-sucedida. Execute somente após pedido explícito e confirmação do custo consultado. Não salve sem solicitação. Reutilize a chave original em tentativas de recuperação.",
           inputSchema: {input: z.object({product: required, format: optional, duration: optional, hook: optional, style: optional}).strict(), requestId},
           annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true},
         }, (args, context) => executeModule({...args, feature: "video_script"}, context));
-        server.registerTool("criar_prompt_iattom", {
+        registerTool("criar_prompt_iattom", {
           title: "Criar prompt",
           description: "Gera prompt. Consome créditos do IAttom na entrega bem-sucedida. Execute somente após pedido explícito e confirmação do custo consultado. Não salve sem solicitação. Reutilize a chave original em tentativas de recuperação.",
           inputSchema: {input: z.object({tipo: required.max(50), subject: required.max(3000)}).strict(), requestId},
           annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true},
         }, (args, context) => executeModule({...args, feature: "prompt_creation"}, context));
-        server.registerTool("criar_1_imagens_iattom", {
+        registerTool("criar_1_imagens_iattom", {
           title: "Criar 1 imagem(ns)",
           description: "Gera 1 imagem(ns) em formatos distintos compatíveis com a plataforma. Consome créditos do IAttom na entrega bem-sucedida. Execute somente após pedido explícito e confirmação do custo consultado. Não salve sem solicitação. Reutilize a chave original em tentativas de recuperação.",
           inputSchema: {input: z.object({prompt: required, platform: z.enum(['instagram','facebook','tiktok','mercado_livre','shopee','hotmart','kiwify','perfil']), selectedFormats: z.array(z.enum(['feed','stories','banner','produto','capa','perfil'])).length(1)}).strict(), requestId},
           annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true},
         }, (args, context) => executeModule({...args, feature: "creativeImage1"}, context));
-        server.registerTool("criar_2_imagens_iattom", {
+        registerTool("criar_2_imagens_iattom", {
           title: "Criar 2 imagem(ns)",
           description: "Gera 2 imagem(ns) em formatos distintos compatíveis com a plataforma. Consome créditos do IAttom na entrega bem-sucedida. Execute somente após pedido explícito e confirmação do custo consultado. Não salve sem solicitação. Reutilize a chave original em tentativas de recuperação.",
           inputSchema: {input: z.object({prompt: required, platform: z.enum(['instagram','facebook','tiktok','mercado_livre','shopee','hotmart','kiwify','perfil']), selectedFormats: z.array(z.enum(['feed','stories','banner','produto','capa','perfil'])).length(2)}).strict(), requestId},
           annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true},
         }, (args, context) => executeModule({...args, feature: "creativeImage2"}, context));
-        server.registerTool("criar_3_imagens_iattom", {
+        registerTool("criar_3_imagens_iattom", {
           title: "Criar 3 imagem(ns)",
           description: "Gera 3 imagem(ns) em formatos distintos compatíveis com a plataforma. Consome créditos do IAttom na entrega bem-sucedida. Execute somente após pedido explícito e confirmação do custo consultado. Não salve sem solicitação. Reutilize a chave original em tentativas de recuperação.",
           inputSchema: {input: z.object({prompt: required, platform: z.enum(['instagram','facebook','tiktok','mercado_livre','shopee','hotmart','kiwify','perfil']), selectedFormats: z.array(z.enum(['feed','stories','banner','produto','capa','perfil'])).length(3)}).strict(), requestId},
