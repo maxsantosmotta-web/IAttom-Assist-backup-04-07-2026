@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { TrendingUp, Zap, Users, DollarSign, Activity, AlertTriangle, GitBranch, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -247,6 +248,7 @@ export function AdminAnalytics() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="mb-1 text-2xl font-bold text-white">Análises</h2>
+            <Link href="/admin/analytics/costs" className="inline-flex text-sm text-primary underline underline-offset-4 my-2">Custos de IA e margem</Link>
             <p className="text-sm text-muted-foreground">Crescimento, receita, ativação e análise de cancelamentos.</p>
           </div>
           <Button size="sm" variant="outline" onClick={() => { void refetchAnalytics(); setGrowthTick((t) => t + 1); }} disabled={fetchingAnalytics || growthLoading} className="mt-1 shrink-0 gap-1.5 border-white/10 text-zinc-400 hover:border-white/20 hover:text-white">
