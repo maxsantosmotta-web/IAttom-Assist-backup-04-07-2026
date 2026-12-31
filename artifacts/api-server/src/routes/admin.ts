@@ -90,6 +90,15 @@ router.get("/admin/users", requireAdmin, async (req, res): Promise<void> => {
   res.json(ListAdminUsersResponse.parse({ users: usersWithCounts, total: totalRes.count }));
 });
 
+// Resolve the required block status before changing anything; never fabricate a value.
+async function adminMutationTarget(id:number) {
+  const [target]=await db.select({clerkId:users.clerkId}).from(users).where(eq(users.id,id));
+  if(!target)return null;
+  const clerk=await clerkClient.users.getUser(target.clerkId);
+  if(typeof clerk.banned!=="boolean")throw new Error("Block status unavailable");
+  return {...target,banned:clerk.banned};
+}
+
 router.patch("/admin/users/:id", requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(req.params.id as string, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid user ID" }); return; }
@@ -102,15 +111,22 @@ router.patch("/admin/users/:id", requireAdmin, async (req, res): Promise<void> =
   if (parsed.data.plan !== undefined) updateData.plan = parsed.data.plan;
   if (parsed.data.credits !== undefined) updateData.credits = parsed.data.credits;
 
-  const [updated] = await withAdminAudit(req,"user_edit",tx=>tx.update(users).set(updateData).where(eq(users.id, id)).returning());
-  if (!updated) { res.status(404).json({ error: "User not found" }); return; }
-
-  const [[pc], [ac]] = await Promise.all([
-    db.select({ count: count() }).from(projectsTable).where(eq(projectsTable.clerkUserId, updated.clerkId)),
-    db.select({ count: count() }).from(historyTable).where(eq(historyTable.clerkUserId, updated.clerkId)),
-  ]);
-
-  res.json(UpdateAdminUserResponse.parse({ ...updated, projectCount: pc.count, actionCount: ac.count }));
+  try {
+    const target=await adminMutationTarget(id);
+    if(!target){res.status(404).json({error:"User not found"});return;}
+    const result=await withAdminAudit(req,"user_edit",async tx=>{
+      const [updated]=await tx.update(users).set(updateData).where(and(eq(users.id,id),eq(users.clerkId,target.clerkId))).returning();
+      if(!updated)return null;
+      const [[pc],[ac]]=await Promise.all([
+        tx.select({count:count()}).from(projectsTable).where(eq(projectsTable.clerkUserId,updated.clerkId)),
+        tx.select({count:count()}).from(historyTable).where(eq(historyTable.clerkUserId,updated.clerkId)),
+      ]);
+      // Parse before the transaction commits, including the required Clerk status.
+      return UpdateAdminUserResponse.parse({...updated,projectCount:pc.count,actionCount:ac.count,banned:target.banned});
+    });
+    if(!result){res.status(404).json({error:"User not found"});return;}
+    res.json(result);
+  } catch(err) {req.log.error({err},"Admin user update failed");res.status(503).json({error:"Alteração indisponível; nenhuma alteração foi confirmada."});}
 });
 
 router.post("/admin/users/:id/credits", requireAdmin, async (req, res): Promise<void> => {
@@ -120,25 +136,23 @@ router.post("/admin/users/:id/credits", requireAdmin, async (req, res): Promise<
   const parsed = AdminAdjustCreditsBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
-  const result = await withAdminAudit(req,"credit_adjustment",async tx=>{
-    const [targetUser] = await tx.select().from(users).where(eq(users.id, id)).for("update");
-    if (!targetUser) return null;
-    return adjustCredits(
-      targetUser.clerkId,
-      parsed.data.amount,
-      parsed.data.description,
-      parsed.data.amount >= 0 ? "credit" : "adjustment",
-      tx,
-    );
-  });
-  if (!result) { res.status(404).json({ error: "User not found" }); return; }
-
-  const [[pc], [ac]] = await Promise.all([
-    db.select({ count: count() }).from(projectsTable).where(eq(projectsTable.clerkUserId, result.user.clerkId)),
-    db.select({ count: count() }).from(historyTable).where(eq(historyTable.clerkUserId, result.user.clerkId)),
-  ]);
-
-  res.json(AdminAdjustCreditsResponse.parse({ ...result.user, projectCount: pc.count, actionCount: ac.count }));
+  try {
+    const target=await adminMutationTarget(id);
+    if(!target){res.status(404).json({error:"User not found"});return;}
+    const result=await withAdminAudit(req,"credit_adjustment",async tx=>{
+      const [targetUser]=await tx.select().from(users).where(and(eq(users.id,id),eq(users.clerkId,target.clerkId))).for("update");
+      if(!targetUser)return null;
+      const adjusted=await adjustCredits(targetUser.clerkId,parsed.data.amount,parsed.data.description,parsed.data.amount>=0?"credit":"adjustment",tx);
+      if(!adjusted)return null;
+      const [[pc],[ac]]=await Promise.all([
+        tx.select({count:count()}).from(projectsTable).where(eq(projectsTable.clerkUserId,adjusted.user.clerkId)),
+        tx.select({count:count()}).from(historyTable).where(eq(historyTable.clerkUserId,adjusted.user.clerkId)),
+      ]);
+      return AdminAdjustCreditsResponse.parse({...adjusted.user,projectCount:pc.count,actionCount:ac.count,banned:target.banned});
+    });
+    if(!result){res.status(404).json({error:"User not found"});return;}
+    res.json(result);
+  } catch(err) {req.log.error({err},"Admin credit adjustment failed");res.status(503).json({error:"Ajuste indisponível; nenhuma alteração foi confirmada."});}
 });
 
 router.post("/admin/users/:id/ban", requireAdmin, async (req, res): Promise<void> => {
