@@ -300,7 +300,7 @@ export function AdminUsers() {
             <h2 className="text-2xl font-bold text-white mb-1">Usuários</h2>
             <p className="text-muted-foreground text-sm">Gerencie usuários, planos e saldos.</p>
           </div>
-          <div className="flex flex-wrap gap-2 justify-end"><Button size="sm" variant="outline" onClick={() => void exportUsers()} disabled={exportBusy || insights.isError} className="gap-1.5"><Download className="w-3.5 h-3.5"/> Exportar CSV</Button><Button size="sm" variant="outline" onClick={() => {void refetch();void insights.refetch();}} disabled={isFetching} className="gap-1.5">
+          <div className="flex flex-wrap gap-2 justify-end"><Button size="sm" variant="outline" onClick={() => void exportUsers()} disabled={exportBusy || insights.isError} className="gap-1.5"><Download className="w-3.5 h-3.5"/> Exportar CSV</Button><Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isFetching} className="gap-1.5">
             <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} /> Atualizar
           </Button></div>
         </div>
