@@ -14,6 +14,7 @@ import {
   AdminAdjustCreditsResponse,
 } from "@workspace/api-zod";
 import { adjustCredits } from "../lib/credits";
+import { withAdminAudit } from "../lib/adminAudit.js";
 import { getPlansWithPrices } from "../lib/stripeStorage.js";
 import { z } from "zod/v4";
 
@@ -101,7 +102,7 @@ router.patch("/admin/users/:id", requireAdmin, async (req, res): Promise<void> =
   if (parsed.data.plan !== undefined) updateData.plan = parsed.data.plan;
   if (parsed.data.credits !== undefined) updateData.credits = parsed.data.credits;
 
-  const [updated] = await db.update(users).set(updateData).where(eq(users.id, id)).returning();
+  const [updated] = await withAdminAudit(req,"user_edit",tx=>tx.update(users).set(updateData).where(eq(users.id, id)).returning());
   if (!updated) { res.status(404).json({ error: "User not found" }); return; }
 
   const [[pc], [ac]] = await Promise.all([
@@ -119,15 +120,17 @@ router.post("/admin/users/:id/credits", requireAdmin, async (req, res): Promise<
   const parsed = AdminAdjustCreditsBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
-  const [targetUser] = await db.select().from(users).where(eq(users.id, id));
-  if (!targetUser) { res.status(404).json({ error: "User not found" }); return; }
-
-  const result = await adjustCredits(
-    targetUser.clerkId,
-    parsed.data.amount,
-    parsed.data.description,
-    parsed.data.amount >= 0 ? "credit" : "adjustment",
-  );
+  const result = await withAdminAudit(req,"credit_adjustment",async tx=>{
+    const [targetUser] = await tx.select().from(users).where(eq(users.id, id)).for("update");
+    if (!targetUser) return null;
+    return adjustCredits(
+      targetUser.clerkId,
+      parsed.data.amount,
+      parsed.data.description,
+      parsed.data.amount >= 0 ? "credit" : "adjustment",
+      tx,
+    );
+  });
   if (!result) { res.status(404).json({ error: "User not found" }); return; }
 
   const [[pc], [ac]] = await Promise.all([

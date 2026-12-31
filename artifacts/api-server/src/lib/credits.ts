@@ -149,20 +149,21 @@ export async function adjustCredits(
   amount: number,
   description: string,
   type: "credit" | "adjustment" | "initial" | "refund" = "adjustment",
+  database: Pick<typeof db,"select"|"update"|"insert"> = db,
 ) {
-  const [user] = await db.select().from(users).where(eq(users.clerkId, clerkId));
+  const [user] = await database.select().from(users).where(eq(users.clerkId, clerkId));
   if (!user) return null;
 
   const balanceBefore = user.credits;
   const balanceAfter = Math.max(0, balanceBefore + amount);
 
-  const [updated] = await db
+  const [updated] = await database
     .update(users)
     .set({ credits: balanceAfter, updatedAt: new Date() })
     .where(eq(users.clerkId, clerkId))
     .returning();
 
-  const [creditTransaction] = await db
+  const [creditTransaction] = await database
     .insert(creditsTransactions)
     .values({
       clerkUserId: clerkId,
