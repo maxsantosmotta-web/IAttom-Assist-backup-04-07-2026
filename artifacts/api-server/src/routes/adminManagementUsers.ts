@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { clerkClient } from "@clerk/express";
-import { and, desc, eq, ilike, or } from "drizzle-orm";
+import { and, desc, eq, ilike, notIlike, or, type SQL } from "drizzle-orm";
 import { db, users } from "@workspace/db";
 import { requireAdmin } from "../middlewares/requireAdmin.js";
 import { formatUser, localDay, userCsv, SOURCES, type AccessRecord } from "../lib/adminManagementUsers.js";
@@ -25,11 +25,11 @@ router.get("/admin/management/users", requireAdmin, async (req, res): Promise<vo
   }
   res.setHeader("Cache-Control","private, no-store");
   try {
-    const conditions=[];
+    const conditions:(SQL|undefined)[]=[notIlike(users.email, "%@deleted.iattom.invalid")];
     if(search){const escaped=search.replace(/[\\%_]/g,"\\$&");conditions.push(or(ilike(users.email,"%"+escaped+"%"),ilike(users.name,"%"+escaped+"%")));}
     if(plan)conditions.push(eq(users.plan,plan as typeof plans[number]));
     if(role)conditions.push(eq(users.role,role as "user"|"admin"));
-    const records=await db.select({id:users.id,clerkId:users.clerkId,name:users.name,email:users.email,plan:users.plan,role:users.role,createdAt:users.createdAt})
+    const records=await db.select({id:users.id,clerkId:users.clerkId,name:users.name,email:users.email,plan:users.plan,planSelected:users.planSelected,role:users.role,createdAt:users.createdAt})
       .from(users).where(conditions.length?and(...conditions):undefined).orderBy(desc(users.createdAt),desc(users.id)).limit(MAX_USERS+1);
     if(records.length>MAX_USERS){res.status(422).json({error:"Refine os filtros para consultar até 5000 usuários por vez."});return;}
     const scoped=records.filter(row=>(!start||localDay(row.createdAt)>=start)&&(!end||localDay(row.createdAt)<=end));

@@ -1,7 +1,7 @@
 export const SOURCES = ['Instagram','Facebook','E-mail marketing','Pesquisa Google','Google Play Store','Acesso direto','Outros','Não identificado'] as const;
 export type RegistrationSource = typeof SOURCES[number];
 export type AccessRecord = { lastActiveAt?: number | null; lastSignInAt?: number | null; privateMetadata?: Record<string,unknown> };
-export type UserRow = { id:number; clerkId:string; name:string|null; email:string; plan:string; role:string; createdAt:Date|string; };
+export type UserRow = { id:number; clerkId:string; name:string|null; email:string; plan:string; planSelected?:boolean; role:string; createdAt:Date|string; };
 export const PLAN_LABELS: Record<string,string> = {free:'FREE',pro:'START',business:'PREMIUM',agency:'PRO'};
 export function registrationSource(meta?:Record<string,unknown>): RegistrationSource {
   // Only read explicit, server-owned first-touch metadata. Do not infer from OAuth or purchases.
@@ -27,7 +27,7 @@ export function localDay(value:Date|string):string {
 }
 export function formatUser(row:UserRow,record?:AccessRecord,now=Date.now()){
   const lastAccessAt=accessDate(record);
-  return {id:row.id,name:row.name,email:row.email,role:row.role,plan:PLAN_LABELS[row.plan]??row.plan,createdAt:new Date(row.createdAt).toISOString(),lastAccessAt,activity:activityStatus(lastAccessAt,now),source:registrationSource(record?.privateMetadata)};
+  return {id:row.id,name:row.name,email:row.email,role:row.role,plan:row.planSelected===false?"SEM PLANO":(PLAN_LABELS[row.plan]??row.plan),createdAt:new Date(row.createdAt).toISOString(),lastAccessAt,activity:activityStatus(lastAccessAt,now),source:registrationSource(record?.privateMetadata)};
 }
 export function csvCell(value:unknown):string {
   let text=String(value??'');
