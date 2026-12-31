@@ -1,3 +1,5 @@
+import { RegistrationAttribution } from "@/components/RegistrationAttribution";
+import { captureRegistrationSource } from "@/lib/registrationSource";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { Switch, Route, Redirect, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
@@ -52,7 +54,10 @@ const CreateAd = lazy(() => import("@/pages/dashboard/CreateAd").then((m) => ({ 
 
 const AdminPushPage = lazy(() => import("@/pages/admin/AdminPushPage"));
 const AdminOverview = lazy(() => import("@/pages/admin/AdminOverview").then((m) => ({ default: m.AdminOverview })));
+const AdminUserAudit = lazy(() => import("@/pages/admin/AdminUserAudit").then((m) => ({ default: m.AdminUserAudit })));
+const AdminPaymentEvents = lazy(() => import("@/pages/admin/AdminPaymentEvents").then((m) => ({ default: m.AdminPaymentEvents })));
 const AdminUsers = lazy(() => import("@/pages/admin/AdminUsers").then((m) => ({ default: m.AdminUsers })));
+const AdminAiCosts = lazy(() => import("@/pages/admin/AdminAiCosts").then((m) => ({ default: m.AdminAiCosts })));
 const AdminAnalytics = lazy(() => import("@/pages/admin/AdminAnalytics").then((m) => ({ default: m.AdminAnalytics })));
 const AdminActivity = lazy(() => import("@/pages/admin/AdminActivity").then((m) => ({ default: m.AdminActivity })));
 const AdminWaitlist = lazy(() => import("@/pages/admin/AdminWaitlist").then((m) => ({ default: m.AdminWaitlist })));
@@ -81,6 +86,7 @@ const queryClient = new QueryClient({
 const clerkPubKey = (import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string)?.replace(/\.+$/, "");
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+captureRegistrationSource();
 
 function stripBase(path: string): string {
   return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || "/" : path;
@@ -171,6 +177,9 @@ function ProtectedAdmin() {
       <Route path="/admin/alertas" component={AdminPushPage} />
       <Route path="/admin/alertas/" component={AdminPushPage} />
       <Route path="/admin/users" component={AdminUsers} />
+      <Route path="/admin/payments" component={AdminPaymentEvents} />
+      <Route path="/admin/audit" component={AdminUserAudit} />
+      <Route path="/admin/analytics/costs" component={AdminAiCosts} />
       <Route path="/admin/analytics" component={AdminAnalytics} />
       <Route path="/admin/activity" component={AdminActivity} />
       <Route path="/admin/waitlist" component={AdminWaitlist} />
@@ -246,6 +255,7 @@ function ClerkProviderWithRoutes() {
   >
     <QueryClientProvider client={queryClient}><TooltipProvider>
       <ClerkQueryInvalidator />
+      <RegistrationAttribution />
       <BannedUserGuard />
       <GuestPurchaseRecovery />
       <ErrorBoundary resetKey={location}><Switch>
