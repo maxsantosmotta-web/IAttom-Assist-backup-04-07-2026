@@ -4,7 +4,6 @@ import {
   Users,
   TrendingUp,
   Activity,
-  Clock,
   MessageSquare,
   Instagram,
   Facebook,
@@ -46,7 +45,7 @@ const navItems = [
   { href: "/admin/analytics", label: "Análises", icon: TrendingUp },
   { href: "/admin/payments", label: "Pagamentos", icon: CreditCard },
   { href: "/admin/activity", label: "Atividade", icon: Activity },
-  { href: "/admin/waitlist", label: "Lista de Espera", icon: Clock },
+  // Lista de Espera: acesso beta legado, oculto do menu enquanto o cadastro é automático.
   { href: "/admin/feedback", label: "Feedback", icon: MessageSquare },
   // { href: "/admin/integrations", label: "Integrações", icon: Wifi }, // oculto — módulo interno, uso futuro
   { href: "/admin/instagram", label: "Instagram", icon: Instagram },
