@@ -5,6 +5,7 @@ import projectsRouter from "./projects.js";
 import historyRouter from "./history.js";
 import dashboardRouter from "./dashboard.js";
 import authRouter from "./authRoutes.js";
+import registrationAttributionRouter from "./registrationAttribution.js";
 import adminAnalyticsCanonicalRouter from "./adminAnalyticsCanonical.js";
 import adminOperationalReadOnlyRouter from "./adminOperationalReadOnly.js";
 import adminUsersReadOnlyRouter from "./adminUsersReadOnly.js";
@@ -64,6 +65,7 @@ router.use(projectsRouter);
 router.use(historyRouter);
 router.use(dashboardRouter);
 router.use(authRouter);
+router.use(registrationAttributionRouter);
 router.use(adminPushRouter);
 // Precisa vir antes de qualquer roteador legado que também responda /admin/analytics.
 router.use(adminAnalyticsCanonicalRouter);

@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { clerkClient } from "@clerk/express";
 import { and, desc, eq, ilike, notIlike, or, type SQL } from "drizzle-orm";
-import { db, users } from "@workspace/db";
+import { db, users, adminRegistrationSource } from "@workspace/db";
 import { requireAdmin } from "../middlewares/requireAdmin.js";
 import { formatUser, localDay, userCsv, SOURCES, type AccessRecord } from "../lib/adminManagementUsers.js";
 
@@ -29,8 +29,8 @@ router.get("/admin/management/users", requireAdmin, async (req, res): Promise<vo
     if(search){const escaped=search.replace(/[\\%_]/g,"\\$&");conditions.push(or(ilike(users.email,"%"+escaped+"%"),ilike(users.name,"%"+escaped+"%")));}
     if(plan)conditions.push(eq(users.plan,plan as typeof plans[number]));
     if(role)conditions.push(eq(users.role,role as "user"|"admin"));
-    const records=await db.select({id:users.id,clerkId:users.clerkId,name:users.name,email:users.email,plan:users.plan,planSelected:users.planSelected,role:users.role,createdAt:users.createdAt})
-      .from(users).where(conditions.length?and(...conditions):undefined).orderBy(desc(users.createdAt),desc(users.id)).limit(MAX_USERS+1);
+    const records=await db.select({id:users.id,clerkId:users.clerkId,name:users.name,email:users.email,plan:users.plan,planSelected:users.planSelected,role:users.role,createdAt:users.createdAt,recordedSource:adminRegistrationSource.source})
+      .from(users).leftJoin(adminRegistrationSource,eq(adminRegistrationSource.clerkUserId,users.clerkId)).where(conditions.length?and(...conditions):undefined).orderBy(desc(users.createdAt),desc(users.id)).limit(MAX_USERS+1);
     if(records.length>MAX_USERS){res.status(422).json({error:"Refine os filtros para consultar até 5000 usuários por vez."});return;}
     const scoped=records.filter(row=>(!start||localDay(row.createdAt)>=start)&&(!end||localDay(row.createdAt)<=end));
     const metadata=new Map<string,AccessRecord>();
@@ -49,7 +49,7 @@ router.get("/admin/management/users", requireAdmin, async (req, res): Promise<vo
     }
     const offset=Math.max(0,Math.min(MAX_USERS,Number.parseInt(get("offset"),10)||0));
     const limit=Math.max(1,Math.min(100,Number.parseInt(get("limit"),10)||50));
-    res.json({users:filtered.slice(offset,offset+limit),total:filtered.length,sourceCounts:SOURCES.map(source=>({source,count:filtered.filter(row=>row.source===source).length})),sourceCoverage:"Origem registrada explicitamente; não inferida.",accessCoverage:"Última atividade ou login registrado pelo provedor de autenticação."});
+    res.json({users:filtered.slice(offset,offset+limit),total:filtered.length,sourceCounts:SOURCES.map(source=>({source,count:filtered.filter(row=>row.source===source).length})),sourceCoverage:"Origem declarada pelo canal de entrada ou registrada anteriormente; sem reconstrução retroativa.",accessCoverage:"Última atividade ou login registrado pelo provedor de autenticação."});
   } catch(err){
     req.log.error({err},"Admin management users read failed");
     res.status(503).json({error:"Não foi possível consultar as informações administrativas. Tente novamente."});
