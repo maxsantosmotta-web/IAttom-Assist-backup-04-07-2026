@@ -85,7 +85,7 @@ export function HelpPage() {
               <div className="bg-white/[0.03] border border-white/5 rounded-xl p-5">
                 <h3 className="text-sm font-semibold text-zinc-200 mb-2">Qual plano é recomendado para quem está começando?</h3>
                 <p className="text-sm text-zinc-400 leading-relaxed">
-                  O plano COMPLETO oferece o melhor custo-benefício — 500 créditos/mês, acesso completo a todos os módulos e suporte prioritário. É a escolha de 8 em cada 10 usuários ativos.
+                  Para começar a utilizar os recursos pagos, recomendamos o plano START. Para quem precisa de maior capacidade operacional e utiliza a plataforma com frequência, o PREMIUM oferece mais créditos. Já o PRO é destinado a operações de maior volume.
                 </p>
               </div>
             </div>

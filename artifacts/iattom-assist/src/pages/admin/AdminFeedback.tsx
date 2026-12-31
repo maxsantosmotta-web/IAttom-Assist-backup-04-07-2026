@@ -170,7 +170,7 @@ export function AdminFeedback() {
             <p className="text-xs text-primary uppercase tracking-widest font-medium mb-1">Beta</p>
             <h2 className="text-2xl font-bold text-white mb-1">Feedback</h2>
             <p className="text-muted-foreground text-sm">
-              Revisar, gerenciar e responder feedbacks enviados pelos usuários beta.
+              Revisar, gerenciar e responder feedbacks enviados pelos usuários da plataforma.
             </p>
           </div>
           <Button
