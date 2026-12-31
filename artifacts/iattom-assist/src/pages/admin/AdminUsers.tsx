@@ -100,6 +100,19 @@ type UserProfile = AdminUser & {
   }>;
 };
 
+const registrationDateFormatter = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric",
+});
+const registrationTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+function formatRegistration(value: string | null | undefined) {
+  const timestamp = value ? new Date(value) : null;
+  if (!timestamp || !Number.isFinite(timestamp.getTime())) return { date: "—", time: "—" };
+  return { date: registrationDateFormatter.format(timestamp), time: registrationTimeFormatter.format(timestamp) };
+}
+
 type EditState = { role: Role; plan: Plan };
 type BalanceState = { userId: number; email: string; generalCredits: string; images: string; description: string };
 
@@ -298,20 +311,25 @@ export function AdminUsers() {
               <th className="text-left px-5 py-3.5 text-xs text-muted-foreground">Usuário</th>
               <th className="text-left px-4 py-3.5 text-xs text-muted-foreground">Função</th>
               <th className="text-left px-4 py-3.5 text-xs text-muted-foreground">Plano</th>
+              <th className="px-2 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-zinc-500 whitespace-nowrap">Cadastro</th>
+              <th className="px-2 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-zinc-500 whitespace-nowrap">Hora</th>
               <th className="text-right px-4 py-3.5 text-xs text-muted-foreground">Créditos</th>
               <th className="text-right px-4 py-3.5 text-xs text-muted-foreground">Projetos</th>
               <th className="text-right px-4 py-3.5 text-xs text-muted-foreground">Ações</th>
               <th className="px-4 py-3.5" />
             </tr></thead>
             <tbody>
-              {isLoading ? Array.from({ length: 3 }).map((_, i) => <tr key={i}><td colSpan={7} className="p-4"><Skeleton className="h-9 w-full bg-white/5" /></td></tr>) :
+              {isLoading ? Array.from({ length: 3 }).map((_, i) => <tr key={i}><td colSpan={9} className="p-4"><Skeleton className="h-9 w-full bg-white/5" /></td></tr>) :
                 (data?.users as AdminUser[] | undefined)?.map((user) => {
                   const initials = (user.name ?? user.email).split(" ").map((part) => part[0]).join("").toUpperCase().slice(0, 2);
                   const totalCredits = user.credits + (user.extraCredits ?? 0);
+                  const registration = formatRegistration(user.createdAt);
                   return <tr key={user.id} className="border-b border-white/5 hover:bg-white/[0.02]">
                     <td className="px-5 py-3"><div className="flex items-center gap-3"><Avatar className="w-8 h-8"><AvatarFallback className="bg-primary/10 text-primary text-xs">{initials}</AvatarFallback></Avatar><div><p className="text-white">{user.name ?? "—"}</p><p className="text-xs text-muted-foreground">{user.email}</p></div></div></td>
                     <td className="px-4 py-3"><Badge variant="outline" className={roleColors[user.role]}>{roleLabels[user.role]}</Badge></td>
                     <td className="px-4 py-3"><Badge variant="outline" className={planColors[user.plan]}>{planLabels[user.plan]}</Badge></td>
+                    <td className="px-2 py-3 text-xs text-muted-foreground whitespace-nowrap tabular-nums">{registration.date}</td>
+                    <td className="px-2 py-3 text-xs text-muted-foreground whitespace-nowrap tabular-nums">{registration.time}</td>
                     <td className="px-4 py-3 text-right font-mono text-white">{totalCredits}</td>
                     <td className="px-4 py-3 text-right text-muted-foreground">{user.projectCount}</td>
                     <td className="px-4 py-3 text-right text-muted-foreground">{user.actionCount}</td>
