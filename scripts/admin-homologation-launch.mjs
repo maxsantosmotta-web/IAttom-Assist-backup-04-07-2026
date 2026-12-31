@@ -38,7 +38,14 @@ export function makeLaunch(mode, input) {
   env.STRIPE_SECRET_KEY = requireValue(input.IATTOM_HOMOLOGATION_STRIPE_SECRET_KEY, /^sk_test_[A-Za-z0-9_]+$/, "Stripe sandbox secret key");
   if (input.IATTOM_HOMOLOGATION_STRIPE_WEBHOOK_SECRET) env.STRIPE_WEBHOOK_SECRET = requireValue(input.IATTOM_HOMOLOGATION_STRIPE_WEBHOOK_SECRET, /^whsec_[A-Za-z0-9_]+$/, "Stripe sandbox webhook secret");
   let db;
-  try { db = new URL(input.IATTOM_HOMOLOGATION_DATABASE_URL); } catch { throw new Error("Homologation blocked: dedicated database URL missing or invalid"); }
+  try {
+    if (input.IATTOM_HOMOLOGATION_DATABASE_URL) db = new URL(input.IATTOM_HOMOLOGATION_DATABASE_URL);
+    else {
+      db = new URL(input.IATTOM_HOMOLOGATION_DB_BOOTSTRAP_URL);
+      if (!["/railway", "/postgres"].includes(db.pathname)) throw new Error("Wrong bootstrap database");
+      db.pathname = `/${TEST_DB_NAME}`;
+    }
+  } catch { throw new Error("Homologation blocked: dedicated database URL missing or invalid"); }
   if (!["postgres:", "postgresql:"].includes(db.protocol) || db.hostname !== "postgres.railway.internal" || db.pathname !== `/${TEST_DB_NAME}` || db.port !== "5432" || !db.username || !db.password || db.search || db.hash) {
     throw new Error("Homologation blocked: database must be the dedicated test database via private Railway network");
   }
