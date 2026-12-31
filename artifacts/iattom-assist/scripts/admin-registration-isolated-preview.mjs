@@ -12,7 +12,8 @@ if (process.argv.includes("--build")) {
   const { default: react } = await import("@vitejs/plugin-react");
   const { default: tailwindcss } = await import("@tailwindcss/vite");
   fs.mkdirSync(preview, { recursive: true });
-  fs.writeFileSync(path.join(preview, "clerk.ts"), 'const auth = { getToken: async () => null }; export function useAuth() { return auth; }');
+  fs.writeFileSync(path.join(preview, "clerk.ts"), 'const auth = { getToken: async () => null }; export function useAuth() { return auth; } export function useUser(){return {user:{firstName:"Cliente teste"},isLoaded:true};}');
+  fs.writeFileSync(path.join(preview, "access.ts"), 'export function useUserAccess(){return {planName:"PREMIUM"};}');
   fs.writeFileSync(path.join(preview, "api.ts"), `
 import {useMemo} from "react";
 const users = [
@@ -26,6 +27,11 @@ export function useListAdminUsers(params:any) {
   const data=useMemo(()=>{const filtered=users.filter(u=>(!params?.search||(u.name+" "+u.email).toLowerCase().includes(params.search.toLowerCase()))&&(!params?.plan||u.plan===params.plan)&&(!params?.role||u.role===params.role));return {users:filtered,total:filtered.length};},[params?.search,params?.plan,params?.role]);
   return {data,isLoading:false,isFetching:false,refetch};
 }
+export const getListHistoryQueryKey = () => ["preview-history"];
+export const getListAdminActivityQueryKey = () => ["preview-activity"];
+export function useGetDashboardSummary(){ return {data:{totalProjects:5,activeProjects:2,completedProjects:3,totalActions:12},isLoading:false,isFetching:false,refetch}; }
+export function useListHistory(){return {data:[]};}
+export function useListAdminActivity(){return {data:[],isLoading:false,isFetching:false,refetch};}
 export function useUpdateAdminUser(){return {mutate:(_data:any,options:any)=>options?.onError?.(),isPending:false};}
 `);
   fs.writeFileSync(path.join(preview,"main.tsx"), `
@@ -34,19 +40,26 @@ import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {TooltipProvider} from "@/components/ui/tooltip";
 import {Toaster} from "@/components/ui/toaster";
 import {AdminUsers} from "@/pages/admin/AdminUsers";
+import {DashboardHome} from "@/pages/dashboard/DashboardHome";
+import {AdminActivity} from "@/pages/admin/AdminActivity";
 import "../index.css";
 window.fetch=async(input,init)=>{
   const req=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.origin);
   const method=init?.method??(input instanceof Request?input.method:"GET");
   if(req.origin===location.origin&&req.pathname==="/api/admin/deleted-users"&&method==="GET")return new Response("[]",{headers:{"content-type":"application/json"}});
-  return new Response('{"error":"Ambiente de teste: operação bloqueada"}',{status:403,headers:{"content-type":"application/json"}});
+  if(req.origin===location.origin&&method==="GET"&&req.pathname==="/api/admin/analytics")return Response.json({featureUsage:[{name:"creative",count:12},{name:"video_effect",count:7},{name:"video_script",count:4},{name:"campaign",count:3}]});
+  if(req.origin===location.origin&&method==="GET"&&req.pathname==="/api/admin/activity-summary")return Response.json({today:3,last7Days:9,last30Days:26,daily14:[]});
+  return new Response('{"error":"Ambiente de teste: operação bloqueada"}' ,{status:403,headers:{"content-type":"application/json"}});
 };
 const client=new QueryClient();
-createRoot(document.getElementById("root")!).render(<QueryClientProvider client={client}><TooltipProvider><header className="border-b border-white/10 p-4 text-primary font-semibold">IAttom Assist · Prévia isolada (dados fictícios)</header><main className="mx-auto w-full max-w-7xl p-4 sm:p-8 min-w-0"><AdminUsers/></main><Toaster/></TooltipProvider></QueryClientProvider>);
+const screen=new URLSearchParams(location.search).get("screen");
+const Screen=screen==="dashboard"?DashboardHome:screen==="activity"?AdminActivity:AdminUsers;
+document.addEventListener("click",(event)=>{const link=(event.target as HTMLElement)?.closest("a"); if(link&&link.getAttribute("href")?.startsWith("/dashboard"))event.preventDefault();},true);
+createRoot(document.getElementById("root")!).render(<QueryClientProvider client={client}><TooltipProvider><header className="border-b border-white/10 p-4 text-primary font-semibold">IAttom Assist · Prévia isolada (dados fictícios)</header><main className="mx-auto w-full max-w-7xl p-4 sm:p-8 min-w-0"><nav className="flex flex-wrap gap-2 mb-6 text-sm"><a className="rounded border border-primary/30 px-3 py-2" href="/?screen=users">Cadastro e Hora</a><a className="rounded border border-primary/30 px-3 py-2" href="/?screen=dashboard">Painel do usuário</a><a className="rounded border border-primary/30 px-3 py-2" href="/?screen=activity">Métricas administrativas</a></nav><Screen/></main><Toaster/></TooltipProvider></QueryClientProvider>);
 `);
   const html=path.join(app,"admin-registration-preview.html");
   fs.writeFileSync(html,'<!doctype html><html lang="pt-BR" class="dark"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IAttom Assist - teste isolado</title></head><body><div id="root"></div><script type="module" src="/src/__admin_registration_preview/main.tsx"></script></body></html>');
-  await build({root:app,configFile:false,envFile:false,publicDir:false,plugins:[react(),tailwindcss()],resolve:{alias:[{find:/^@clerk\/react$/,replacement:path.join(preview,"clerk.ts")},{find:/^@workspace\/api-client-react$/,replacement:path.join(preview,"api.ts")},{find:"@",replacement:path.join(app,"src")}]},build:{outDir:out,emptyOutDir:true,rollupOptions:{input:html}}});
+  await build({root:app,configFile:false,envFile:false,publicDir:false,plugins:[react(),tailwindcss()],resolve:{alias:[{find:/^@clerk\/react$/,replacement:path.join(preview,"clerk.ts")},{find:/^@workspace\/api-client-react$/,replacement:path.join(preview,"api.ts")},{find:/^@\/hooks\/useUserAccess$/,replacement:path.join(preview,"access.ts")},{find:"@",replacement:path.join(app,"src")}]},build:{outDir:out,emptyOutDir:true,rollupOptions:{input:html}}});
   console.log("ISOLATED_ADMIN_PREVIEW_BUILD_OK");
 } else {
   const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".svg":"image/svg+xml",".woff2":"font/woff2"};
@@ -64,3 +77,4 @@ createRoot(document.getElementById("root")!).render(<QueryClientProvider client=
     fs.createReadStream(file).pipe(res);
   }).listen(Number(process.env.PORT||8080),"0.0.0.0",()=>console.log("Isolated static preview ready; no backend or Clerk connection."));
 }
+
