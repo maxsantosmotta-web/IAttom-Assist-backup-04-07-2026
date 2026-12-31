@@ -42,6 +42,7 @@ import { LogoMark } from "@/components/ui/Logo";
 const navItems = [
   { href: "/admin", label: "Visão Geral", icon: BarChart3 },
   { href: "/admin/users", label: "Usuários", icon: Users },
+  { href: "/admin/audit", label: "Auditoria", icon: ShieldCheck },
   { href: "/admin/analytics", label: "Análises", icon: TrendingUp },
   { href: "/admin/payments", label: "Pagamentos", icon: CreditCard },
   { href: "/admin/activity", label: "Atividade", icon: Activity },

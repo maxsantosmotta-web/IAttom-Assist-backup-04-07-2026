@@ -52,6 +52,7 @@ const CreateAd = lazy(() => import("@/pages/dashboard/CreateAd").then((m) => ({ 
 
 const AdminPushPage = lazy(() => import("@/pages/admin/AdminPushPage"));
 const AdminOverview = lazy(() => import("@/pages/admin/AdminOverview").then((m) => ({ default: m.AdminOverview })));
+const AdminUserAudit = lazy(() => import("@/pages/admin/AdminUserAudit").then((m) => ({ default: m.AdminUserAudit })));
 const AdminPaymentEvents = lazy(() => import("@/pages/admin/AdminPaymentEvents").then((m) => ({ default: m.AdminPaymentEvents })));
 const AdminUsers = lazy(() => import("@/pages/admin/AdminUsers").then((m) => ({ default: m.AdminUsers })));
 const AdminAnalytics = lazy(() => import("@/pages/admin/AdminAnalytics").then((m) => ({ default: m.AdminAnalytics })));
@@ -173,6 +174,7 @@ function ProtectedAdmin() {
       <Route path="/admin/alertas/" component={AdminPushPage} />
       <Route path="/admin/users" component={AdminUsers} />
       <Route path="/admin/payments" component={AdminPaymentEvents} />
+      <Route path="/admin/audit" component={AdminUserAudit} />
       <Route path="/admin/analytics" component={AdminAnalytics} />
       <Route path="/admin/activity" component={AdminActivity} />
       <Route path="/admin/waitlist" component={AdminWaitlist} />
