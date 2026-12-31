@@ -57,6 +57,15 @@ const iattomRuntimeSafety: Plugin = {
   transform(code, id) {
     const normalizedId = id.replaceAll("\\", "/");
 
+    // The legacy build hook intentionally pins OAuth to the official domain.
+    // Only the isolated homologation build keeps authentication on its own origin.
+    if (process.env.VITE_IATTOM_HOMOLOGATION === "true" &&
+      (normalizedId.endsWith("/src/pages/SignInPage.tsx") || normalizedId.endsWith("/src/pages/SignUpPage.tsx"))) {
+      const marker = 'const canonicalOrigin = "https://www.iattomassist.com.br";';
+      if (!code.includes(marker)) throw new Error("Homologation OAuth redirect marker missing");
+      return { code: code.replace(marker, "const canonicalOrigin = window.location.origin;"), map: null };
+    }
+
     if (normalizedId.endsWith("/src/pages/admin/AdminOverview.tsx")) {
       if (!code.includes("analytics.planRevenue.find(")) return null;
 

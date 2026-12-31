@@ -7,8 +7,10 @@ import { initializeAdminManualDeleteEnhancer } from "./lib/adminManualDeleteEnha
 // the protected manual user deletion control in the production bundle.
 const currentHost = window.location.hostname;
 const canonicalHost = "www.iattomassist.com.br";
+const homologation = import.meta.env.VITE_IATTOM_HOMOLOGATION === "true";
+const homologationHost = "workspaceiattom-assist-stripe-upgrade-test.up.railway.app";
 const mustUseCanonicalHost =
-  import.meta.env.PROD &&
+  !homologation && import.meta.env.PROD &&
   (currentHost.endsWith(".up.railway.app") || currentHost === "iattomassist.com.br");
 
 const originalFetch = window.fetch.bind(window);
@@ -48,7 +50,9 @@ window.fetch = async (...args) => {
   return response;
 };
 
-if (mustUseCanonicalHost) {
+if (homologation && (currentHost !== homologationHost || !(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || "").startsWith("pk_test_"))) {
+  document.getElementById("root")!.textContent = "Homologação bloqueada: ambiente incorreto.";
+} else if (mustUseCanonicalHost) {
   const canonicalUrl = new URL(window.location.href);
   canonicalUrl.protocol = "https:";
   canonicalUrl.host = canonicalHost;

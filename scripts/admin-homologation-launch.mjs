@@ -29,6 +29,7 @@ export function makeLaunch(mode, input) {
   if (mode === "api-build") return { env, args: ["--filter", "@workspace/api-server", "build"] };
   if (mode === "frontend-build" || mode === "frontend-start") {
     env.VITE_CLERK_PUBLISHABLE_KEY = requireValue(input.IATTOM_HOMOLOGATION_CLERK_PUBLISHABLE_KEY, /^pk_test_[A-Za-z0-9_+=/-]+$/, "development Clerk publishable key");
+    env.VITE_IATTOM_HOMOLOGATION = "true";
     env.API_SERVER_URL = "http://workspaceapi-server.railway.internal:8080";
     return { env, args: ["--filter", "@workspace/iattom-assist", mode === "frontend-build" ? "build" : "serve"] };
   }
