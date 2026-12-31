@@ -46,6 +46,8 @@ try {
       const marker=await client.query("SELECT version FROM iattom_homologation.marker");
       if(marker.rows.length!==1 || marker.rows[0].version!==1) throw new Error("Unrecognized homologation schema version");
     }
+    // Additive, idempotent migration on the verified dedicated database only.
+    await client.query(readFileSync(new URL("../lib/db/sql/20261231_admin_unit_cost_estimates.sql", import.meta.url),"utf8"));
     console.log("Dedicated homologation database ready");
   } finally { await client.end(); }
 } catch {
