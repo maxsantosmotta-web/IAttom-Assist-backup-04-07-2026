@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Activity, CreditCard, Edit2, Eye, FolderOpen, Loader2, RefreshCw, Search, ShieldOff, UserCheck, UserX, Users, Zap } from "lucide-react";
+import { Download, Activity, CreditCard, Edit2, Eye, FolderOpen, Loader2, RefreshCw, Search, ShieldOff, UserCheck, UserX, Users, Zap } from "lucide-react";
 import { useListAdminUsers, useUpdateAdminUser, getListAdminUsersQueryKey } from "@workspace/api-client-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -158,6 +158,34 @@ export function AdminUsers() {
     query: { queryKey: getListAdminUsersQueryKey(params) },
   });
 
+  const insightsParams = new URLSearchParams({ ...(search ? { search } : {}), ...(planFilter !== "all" ? { plan: planFilter } : {}), ...(roleFilter !== "all" ? { role: roleFilter } : {}), limit: "50" }).toString();
+  type UserInsight = {id:number; lastAccessAt:string|null; source:string; activity:string};
+  const insights = useQuery({
+    queryKey: ["admin-management-users", insightsParams],
+    queryFn: async ({signal}) => {
+      const token=await getToken();
+      if(!token) throw new Error("Sessão indisponível");
+      const res=await fetch(`${BASE}/api/admin/management/users?${insightsParams}`,{headers:{Authorization:`Bearer ${token}`},signal});
+      if(!res.ok) throw new Error("Consulta indisponível");
+      return res.json() as Promise<{users:UserInsight[];total:number}>;
+    },
+    enabled: !!data, staleTime: 30000, retry: false
+  });
+  const insightById=new Map((insights.data?.users??[]).map(row=>[row.id,row]));
+  const [exportBusy,setExportBusy]=useState(false);
+  async function exportUsers(){
+    setExportBusy(true);
+    try{
+      const token=await getToken();
+      if(!token)throw new Error("Sessão indisponível");
+      const res=await fetch(`${BASE}/api/admin/management/users?${insightsParams}&format=csv`,{headers:{Authorization:`Bearer ${token}`}});
+      if(!res.ok)throw new Error("Exportação indisponível");
+      const blob=await res.blob(),url=URL.createObjectURL(blob);
+      const a=document.createElement("a");a.href=url;a.download="usuarios.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch{toast({title:"Não foi possível exportar os usuários",variant:"destructive"});}
+    finally{setExportBusy(false);}
+  }
+
   useEffect(() => {
     if (!data?.users) return;
     setBannedIds(new Set((data.users as AdminUser[]).filter((u) => u.banned).map((u) => u.id)));
@@ -272,9 +300,9 @@ export function AdminUsers() {
             <h2 className="text-2xl font-bold text-white mb-1">Usuários</h2>
             <p className="text-muted-foreground text-sm">Gerencie usuários, planos e saldos.</p>
           </div>
-          <Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isFetching} className="gap-1.5">
+          <div className="flex flex-wrap gap-2 justify-end"><Button size="sm" variant="outline" onClick={() => void exportUsers()} disabled={exportBusy || insights.isError} className="gap-1.5"><Download className="w-3.5 h-3.5"/> Exportar CSV</Button><Button size="sm" variant="outline" onClick={() => {void refetch();void insights.refetch();}} disabled={isFetching} className="gap-1.5">
             <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} /> Atualizar
-          </Button>
+          </Button></div>
         </div>
       </motion.div>
 
@@ -304,13 +332,16 @@ export function AdminUsers() {
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground"><Users className="w-4 h-4" /> {data?.total ?? 0} usuários</div>
       </div>
 
+      {insights.isError && <p role="status" className="text-xs text-amber-300">Dados complementares temporariamente indisponíveis. O gerenciamento de usuários continua disponível.</p>}
       <Card className="bg-[#111111] border-white/5 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1120px] table-fixed text-sm [&_th:not(:first-child)]:px-2 [&_th:not(:first-child)]:text-center [&_td:not(:first-child)]:px-2 [&_td:not(:first-child)]:text-center [&_td:not(:first-child)]:align-middle [&_td:last-child>div]:justify-center [&_td:first-child_p]:break-words [&_td:first-child>div>div:last-child]:min-w-0 [&_td:first-child_svg]:shrink-0">
+          <table className="w-full min-w-[1450px] table-fixed text-sm [&_th:not(:first-child)]:px-2 [&_th:not(:first-child)]:text-center [&_td:not(:first-child)]:px-2 [&_td:not(:first-child)]:text-center [&_td:not(:first-child)]:align-middle [&_td:last-child>div]:justify-center [&_td:first-child_p]:break-words [&_td:first-child>div>div:last-child]:min-w-0 [&_td:first-child_svg]:shrink-0">
             <colgroup>
-              <col className="w-[21%]" />
-              {Array.from({ length: 7 }, (_, index) => <col key={index} className="w-[9%]" />)}
-              <col className="w-[16%]" />
+              <col className="w-[18%]" />
+              {Array.from({ length: 4 }, (_, index) => <col key={index} className="w-[7%]" />)}
+              <col className="w-[12%]" /><col className="w-[11%]" />
+              {Array.from({ length: 3 }, (_, index) => <col key={index} className="w-[6%]" />)}
+              <col className="w-[13%]" />
             </colgroup>
             <thead><tr className="border-b border-white/5">
               <th className="text-left px-5 py-3.5 text-xs text-muted-foreground">Usuário</th>
@@ -318,23 +349,28 @@ export function AdminUsers() {
               <th className="text-left px-4 py-3.5 text-xs text-muted-foreground">Plano</th>
               <th className="px-2 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-zinc-500 whitespace-nowrap">Cadastro</th>
               <th className="px-2 py-4 text-left text-[10px] font-bold uppercase tracking-widest text-zinc-500 whitespace-nowrap">Hora</th>
+              <th className="px-2 py-4 text-xs text-muted-foreground">Último acesso</th><th className="px-2 py-4 text-xs text-muted-foreground">Origem</th>
               <th className="text-right px-4 py-3.5 text-xs text-muted-foreground">Créditos</th>
               <th className="text-right px-4 py-3.5 text-xs text-muted-foreground">Projetos</th>
               <th className="text-right px-4 py-3.5 text-xs text-muted-foreground">Ações</th>
               <th className="px-4 py-3.5" />
             </tr></thead>
             <tbody>
-              {isLoading ? Array.from({ length: 3 }).map((_, i) => <tr key={i}><td colSpan={9} className="p-4"><Skeleton className="h-9 w-full bg-white/5" /></td></tr>) :
+              {isLoading ? Array.from({ length: 3 }).map((_, i) => <tr key={i}><td colSpan={11} className="p-4"><Skeleton className="h-9 w-full bg-white/5" /></td></tr>) :
                 (data?.users as AdminUser[] | undefined)?.map((user) => {
                   const initials = (user.name ?? user.email).split(" ").map((part) => part[0]).join("").toUpperCase().slice(0, 2);
                   const totalCredits = user.credits + (user.extraCredits ?? 0);
                   const registration = formatRegistration(user.createdAt);
+                  const insight = insightById.get(user.id);
+                  const access = insight?.lastAccessAt ? formatRegistration(insight.lastAccessAt) : null;
                   return <tr key={user.id} className="border-b border-white/5 hover:bg-white/[0.02]">
                     <td className="px-5 py-3"><div className="flex items-center gap-3"><Avatar className="w-8 h-8"><AvatarFallback className="bg-primary/10 text-primary text-xs">{initials}</AvatarFallback></Avatar><div><p className="text-white">{user.name ?? "—"}</p><p className="text-xs text-muted-foreground">{user.email}</p></div></div></td>
                     <td className="px-4 py-3"><Badge variant="outline" className={roleColors[user.role]}>{roleLabels[user.role]}</Badge></td>
                     <td className="px-4 py-3"><Badge variant="outline" className={planColors[user.plan]}>{planLabels[user.plan]}</Badge></td>
                     <td className="px-2 py-3 text-xs text-muted-foreground whitespace-nowrap tabular-nums">{registration.date}</td>
                     <td className="px-2 py-3 text-xs text-muted-foreground whitespace-nowrap tabular-nums">{registration.time}</td>
+                    <td className="px-2 py-3 text-xs text-muted-foreground">{insights.isPending ? "…" : !insight ? "Indisponível" : access ? <><span>{access.date}</span><span className="block">{access.time}</span></> : "Sem registro"}</td>
+                    <td className="px-2 py-3 text-xs text-muted-foreground">{insights.isPending ? "…" : insight?.source ?? "Indisponível"}</td>
                     <td className="px-4 py-3 text-right font-mono text-white">{totalCredits}</td>
                     <td className="px-4 py-3 text-right text-muted-foreground">{user.projectCount}</td>
                     <td className="px-4 py-3 text-right text-muted-foreground">{user.actionCount}</td>
