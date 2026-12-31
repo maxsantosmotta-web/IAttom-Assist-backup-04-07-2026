@@ -41,3 +41,5 @@ export * from "./helpMessages";
 export * from "./videoTransactions";
 export * from "./emailVerifications";
 export * from "./googlePlayPurchases";
+
+export * from "./adminRegistrationSource";

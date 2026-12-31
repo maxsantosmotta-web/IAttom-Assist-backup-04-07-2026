@@ -29,14 +29,15 @@ router.post("/admin/users/:id/balances", requireAdmin, async (req, res): Promise
   }).safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
-  const [targetUser] = await db.select().from(users).where(eq(users.id, id));
-  if (!targetUser) { res.status(404).json({ error: "User not found" }); return; }
+  const result = await withAdminAudit(req,"balance_override",async tx=>{
+  const [targetUser] = await tx.select().from(users).where(eq(users.id, id)).for("update");
+  if (!targetUser) return null;
 
   const generalBefore = targetUser.credits + (targetUser.extraCredits ?? 0);
   const creativeBefore = targetUser.creativeCredits + (targetUser.extraCreativeCredits ?? 0);
   const creativeAfter = parsed.data.images * 10;
 
-  const [updated] = await db.update(users).set({
+  const [updated] = await tx.update(users).set({
     credits: parsed.data.generalCredits,
     extraCredits: 0,
     creativeCredits: creativeAfter,
@@ -44,7 +45,7 @@ router.post("/admin/users/:id/balances", requireAdmin, async (req, res): Promise
     updatedAt: new Date(),
   }).where(eq(users.id, id)).returning();
 
-  await db.insert(creditsTransactions).values([
+  await tx.insert(creditsTransactions).values([
     {
       clerkUserId: targetUser.clerkId,
       amount: parsed.data.generalCredits - generalBefore,
@@ -65,12 +66,15 @@ router.post("/admin/users/:id/balances", requireAdmin, async (req, res): Promise
     },
   ]);
 
-  res.json({
+  return {
     ...updated,
     generalBalance: parsed.data.generalCredits,
     creativeBalance: creativeAfter,
     images: parsed.data.images,
+  };
   });
+  if (!result) { res.status(404).json({ error: "User not found" }); return; }
+  res.json(result);
 });`;
 
 if (!source.includes('router.post("/admin/users/:id/balances"')) {

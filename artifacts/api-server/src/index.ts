@@ -1,5 +1,6 @@
 import { runMigrations } from "stripe-replit-sync";
 import app from "./app.js";
+import { ensureAdminManagementSchema } from "./lib/adminManagementStartup.js";
 import { logger } from "./lib/logger.js";
 import { getStripeSync } from "./lib/stripeClient.js";
 import { rehydrateMLTokens } from "./lib/mlTokenStartup.js";
@@ -104,6 +105,8 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
+await ensureAdminManagementSchema();
+logger.info("Administrative management schema ready");
 await initStripe();
 await ensureGooglePlayLedger();
 logger.info("Google Play ledger schema ready");

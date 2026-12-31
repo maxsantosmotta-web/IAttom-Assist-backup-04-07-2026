@@ -1,0 +1,11 @@
+const {PGlite}=await import(process.env.PGLITE_MODULE || "@electric-sql/pglite");
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const pg=new PGlite();
+const sql=readFileSync(new URL("../../../lib/db/sql/20261231_admin_registration_source.sql",import.meta.url),"utf8");
+await pg.exec(sql);await pg.exec(sql);
+await pg.exec("INSERT INTO iattom_admin_attribution.registration_source (clerk_user_id,source,captured_at) VALUES ('fixture','E-mail marketing',now()) ON CONFLICT DO NOTHING");
+await pg.exec("INSERT INTO iattom_admin_attribution.registration_source (clerk_user_id,source,captured_at) VALUES ('fixture','Instagram',now()) ON CONFLICT DO NOTHING");
+assert.equal((await pg.query("SELECT source FROM iattom_admin_attribution.registration_source WHERE clerk_user_id='fixture'")).rows[0].source,"E-mail marketing");
+await assert.rejects(pg.exec("INSERT INTO iattom_admin_attribution.registration_source (clerk_user_id,source,captured_at) VALUES ('other','Brevo',now())"));
+await pg.close();console.log("PASS: migration, explicit source validation and first-touch preservation");
