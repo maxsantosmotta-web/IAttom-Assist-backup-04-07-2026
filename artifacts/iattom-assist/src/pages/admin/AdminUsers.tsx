@@ -173,12 +173,22 @@ export function AdminUsers() {
   });
   const insightById=new Map((insights.data?.users??[]).map(row=>[row.id,row]));
   const [exportBusy,setExportBusy]=useState(false);
+  const [exportDialog,setExportDialog]=useState(false);
+  const [exportSource,setExportSource]=useState("all"),[exportActivity,setExportActivity]=useState("all");
+  const [exportStart,setExportStart]=useState(""),[exportEnd,setExportEnd]=useState("");
+  const exportDateInvalid=Boolean(exportStart&&exportEnd&&exportStart>exportEnd);
   async function exportUsers(){
     setExportBusy(true);
     try{
       const token=await getToken();
       if(!token)throw new Error("Sessão indisponível");
-      const res=await fetch(`${BASE}/api/admin/management/users?${insightsParams}&format=csv`,{headers:{Authorization:`Bearer ${token}`}});
+      const exportParams=new URLSearchParams(insightsParams);
+      exportParams.set("format","csv");
+      if(exportSource!=="all")exportParams.set("source",exportSource);
+      if(exportActivity!=="all")exportParams.set("activity",exportActivity);
+      if(exportStart)exportParams.set("start",exportStart);
+      if(exportEnd)exportParams.set("end",exportEnd);
+      const res=await fetch(`${BASE}/api/admin/management/users?${exportParams}`,{headers:{Authorization:`Bearer ${token}`}});
       if(!res.ok)throw new Error("Exportação indisponível");
       const blob=await res.blob(),url=URL.createObjectURL(blob);
       const a=document.createElement("a");a.href=url;a.download="usuarios.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -300,7 +310,7 @@ export function AdminUsers() {
             <h2 className="text-2xl font-bold text-white mb-1">Usuários</h2>
             <p className="text-muted-foreground text-sm">Gerencie usuários, planos e saldos.</p>
           </div>
-          <div className="flex flex-wrap gap-2 justify-end"><Button size="sm" variant="outline" onClick={() => void exportUsers()} disabled={exportBusy || insights.isError} className="gap-1.5"><Download className="w-3.5 h-3.5"/> Exportar CSV</Button><Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isFetching} className="gap-1.5">
+          <div className="flex flex-wrap gap-2 justify-end"><Button size="sm" variant="outline" onClick={() => setExportDialog(true)} disabled={exportBusy} className="gap-1.5"><Download className="w-3.5 h-3.5"/> Exportar CSV</Button><Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isFetching} className="gap-1.5">
             <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} /> Atualizar
           </Button></div>
         </div>
@@ -331,6 +341,22 @@ export function AdminUsers() {
         </Select>
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground"><Users className="w-4 h-4" /> {data?.total ?? 0} usuários</div>
       </div>
+
+      <Dialog open={exportDialog} onOpenChange={setExportDialog}>
+        <DialogContent className="bg-[#111111] border-white/10 max-w-md">
+          <DialogHeader><DialogTitle>Exportar usuários em CSV</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">A exportação respeita a busca, plano e função selecionados na página, além destes filtros.</p>
+          <div className="space-y-3">
+            <Label>Origem do cadastro</Label>
+            <Select value={exportSource} onValueChange={setExportSource}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{["all","Instagram","Facebook","E-mail marketing","Pesquisa Google","Google Play Store","Acesso direto","Outros","Não identificado"].map(s=><SelectItem key={s} value={s}>{s==="all"?"Todas as origens":s}</SelectItem>)}</SelectContent></Select>
+            <Label>Atividade</Label>
+            <Select value={exportActivity} onValueChange={setExportActivity}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{["all","Ativo (7 dias)","Inativo (8–30 dias)","Inativo (+30 dias)","Sem registro"].map(s=><SelectItem key={s} value={s}>{s==="all"?"Todas as atividades":s}</SelectItem>)}</SelectContent></Select>
+            <div className="grid grid-cols-2 gap-2"><div><Label htmlFor="csv-start">Cadastro desde</Label><Input id="csv-start" type="date" value={exportStart} onChange={e=>setExportStart(e.target.value)}/></div><div><Label htmlFor="csv-end">Cadastro até</Label><Input id="csv-end" type="date" value={exportEnd} onChange={e=>setExportEnd(e.target.value)}/></div></div>
+            {exportDateInvalid&&<p role="alert" className="text-xs text-amber-300">A data inicial deve ser anterior ou igual à final.</p>}
+          </div>
+          <DialogFooter><Button variant="outline" onClick={()=>setExportDialog(false)}>Fechar</Button><Button disabled={exportBusy||exportDateInvalid} onClick={()=>void exportUsers()}>{exportBusy?"Exportando…":"Baixar CSV"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {insights.isError && <p role="status" className="text-xs text-amber-300">Dados complementares temporariamente indisponíveis. O gerenciamento de usuários continua disponível.</p>}
       <Card className="bg-[#111111] border-white/5 overflow-hidden">

@@ -1,3 +1,5 @@
+import { RegistrationAttribution } from "@/components/RegistrationAttribution";
+import { captureRegistrationSource } from "@/lib/registrationSource";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { Switch, Route, Redirect, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
@@ -83,6 +85,7 @@ const queryClient = new QueryClient({
 const clerkPubKey = (import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string)?.replace(/\.+$/, "");
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+captureRegistrationSource();
 
 function stripBase(path: string): string {
   return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || "/" : path;
@@ -250,6 +253,7 @@ function ClerkProviderWithRoutes() {
   >
     <QueryClientProvider client={queryClient}><TooltipProvider>
       <ClerkQueryInvalidator />
+      <RegistrationAttribution />
       <BannedUserGuard />
       <GuestPurchaseRecovery />
       <ErrorBoundary resetKey={location}><Switch>
