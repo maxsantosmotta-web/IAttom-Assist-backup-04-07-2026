@@ -306,7 +306,12 @@ export function AdminUsers() {
 
       <Card className="bg-[#111111] border-white/5 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[1120px] table-fixed text-sm [&_th:not(:first-child)]:px-2 [&_th:not(:first-child)]:text-center [&_td:not(:first-child)]:px-2 [&_td:not(:first-child)]:text-center [&_td:not(:first-child)]:align-middle [&_td:last-child>div]:justify-center [&_td:first-child_p]:break-words [&_td:first-child>div>div:last-child]:min-w-0 [&_td:first-child_svg]:shrink-0">
+            <colgroup>
+              <col className="w-[21%]" />
+              {Array.from({ length: 7 }, (_, index) => <col key={index} className="w-[9%]" />)}
+              <col className="w-[16%]" />
+            </colgroup>
             <thead><tr className="border-b border-white/5">
               <th className="text-left px-5 py-3.5 text-xs text-muted-foreground">Usuário</th>
               <th className="text-left px-4 py-3.5 text-xs text-muted-foreground">Função</th>
