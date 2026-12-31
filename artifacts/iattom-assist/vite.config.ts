@@ -66,6 +66,23 @@ const iattomRuntimeSafety: Plugin = {
       return { code: code.replace(marker, "const canonicalOrigin = window.location.origin;"), map: null };
     }
 
+    // The hosted Clerk component implements verification challenges (including MFA)
+    // without altering Clerk settings, identities or the official sign-in screen.
+    if (process.env.VITE_IATTOM_HOMOLOGATION === "true" &&
+      normalizedId.endsWith("/src/App.tsx")) {
+      const marker = 'import { SignInPage } from "@/pages/SignInPage";';
+      if (!code.includes(marker)) throw new Error("Homologation sign-in import marker missing");
+      const replacement = `import { SignIn as ClerkHomologationSignIn } from "@clerk/react";
+function SignInPage() {
+  return <main className="min-h-[100dvh] flex flex-col items-center justify-center bg-[#0a0a0a] px-4 py-8">
+    <p className="mb-5 text-sm text-[#C9A84C]">IAttom Assist — Ambiente de homologação</p>
+    <ClerkHomologationSignIn routing="path" path="/sign-in" forceRedirectUrl="/dashboard" signUpUrl="/sign-up" />
+  </main>;
+}`;
+      return { code: code.replace(marker, replacement), map: null };
+    }
+
+
     if (normalizedId.endsWith("/src/pages/admin/AdminOverview.tsx")) {
       if (!code.includes("analytics.planRevenue.find(")) return null;
 
