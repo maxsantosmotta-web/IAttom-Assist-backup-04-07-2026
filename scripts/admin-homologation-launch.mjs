@@ -57,6 +57,10 @@ export function makeLaunch(mode, input) {
   env.CHATGPT_EXTERNAL_WRITES_ENABLED = "false";
   env.CHATGPT_MCP_WRITES_ENABLED = "false";
   env.ADMIN_PUSH_ENABLED = "false";
+  // Legacy AI clients require values at import; a closed loopback target ensures
+  // that this admin-only environment cannot perform any real AI generation.
+  env.AI_INTEGRATIONS_OPENAI_BASE_URL = "http://127.0.0.1:9/v1";
+  env.AI_INTEGRATIONS_OPENAI_API_KEY = "homologation-disabled";
   return { env, args: ["--filter", "@workspace/api-server", "start"] };
 }
 
