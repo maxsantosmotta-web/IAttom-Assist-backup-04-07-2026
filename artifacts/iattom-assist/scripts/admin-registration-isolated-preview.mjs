@@ -42,6 +42,7 @@ import {Toaster} from "@/components/ui/toaster";
 import {AdminUsers} from "@/pages/admin/AdminUsers";
 import {DashboardHome} from "@/pages/dashboard/DashboardHome";
 import {AdminActivity} from "@/pages/admin/AdminActivity";
+import AdminManagementPreview from "../../scripts/admin-management-preview";
 import "../index.css";
 window.fetch=async(input,init)=>{
   const req=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.origin);
@@ -53,9 +54,9 @@ window.fetch=async(input,init)=>{
 };
 const client=new QueryClient();
 const screen=new URLSearchParams(location.search).get("screen");
-const Screen=screen==="dashboard"?DashboardHome:screen==="activity"?AdminActivity:AdminUsers;
+const Screen=screen==="management"?AdminManagementPreview:screen==="dashboard"?DashboardHome:screen==="activity"?AdminActivity:AdminUsers;
 document.addEventListener("click",(event)=>{const link=(event.target as HTMLElement)?.closest("a"); if(link&&link.getAttribute("href")?.startsWith("/dashboard"))event.preventDefault();},true);
-createRoot(document.getElementById("root")!).render(<QueryClientProvider client={client}><TooltipProvider><header className="border-b border-white/10 p-4 text-primary font-semibold">IAttom Assist · Prévia isolada (dados fictícios)</header><main className="mx-auto w-full max-w-7xl p-4 sm:p-8 min-w-0"><nav className="flex flex-wrap gap-2 mb-6 text-sm"><a className="rounded border border-primary/30 px-3 py-2" href="/?screen=users">Cadastro e Hora</a><a className="rounded border border-primary/30 px-3 py-2" href="/?screen=dashboard">Painel do usuário</a><a className="rounded border border-primary/30 px-3 py-2" href="/?screen=activity">Métricas administrativas</a></nav><Screen/></main><Toaster/></TooltipProvider></QueryClientProvider>);
+createRoot(document.getElementById("root")!).render(<QueryClientProvider client={client}><TooltipProvider><header className="border-b border-white/10 p-4 text-primary font-semibold">IAttom Assist · Prévia isolada (dados fictícios)</header><main className="mx-auto w-full max-w-7xl p-4 sm:p-8 min-w-0"><nav className="flex flex-wrap gap-2 mb-6 text-sm"><a className="rounded border border-primary/30 px-3 py-2 text-primary font-semibold" href="/?screen=management">Novos controles administrativos</a><a className="rounded border border-primary/30 px-3 py-2" href="/?screen=users">Cadastro e Hora</a><a className="rounded border border-primary/30 px-3 py-2" href="/?screen=dashboard">Painel do usuário</a><a className="rounded border border-primary/30 px-3 py-2" href="/?screen=activity">Métricas administrativas</a></nav><Screen/></main><Toaster/></TooltipProvider></QueryClientProvider>);
 `);
   const html=path.join(app,"admin-registration-preview.html");
   fs.writeFileSync(html,'<!doctype html><html lang="pt-BR" class="dark"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IAttom Assist - teste isolado</title></head><body><div id="root"></div><script type="module" src="/src/__admin_registration_preview/main.tsx"></script></body></html>');
