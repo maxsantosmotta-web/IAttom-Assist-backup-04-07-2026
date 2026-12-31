@@ -10,7 +10,7 @@ source = source
   )
   .replace(
     "Cada recurso da plataforma consome uma quantidade de créditos: descoberta de produtos (5 cr), validação (5 cr), campanha (10 cr), conteúdo (8 cr), criativo (15 cr) e script de vídeo (10 cr). Os créditos renovam automaticamente todo mês.",
-    "Buscar Produtos consome 5 créditos; Validar Produto, 5; Criar Prompt, 5; Criar Campanha, 10; Criar Conteúdo, 10; e Scripts de Vídeo, 10. O IAttom Help conta 1 mensagem respondida com sucesso e não desconta créditos gerais.",
+    "Buscar Produtos consome 5 créditos; Validar Produto, 5; Criar Prompt, 5; Criar Campanha, 10; Criar Conteúdo, 10; e Scripts de Vídeo, 10. O IAttom Help é o assistente inteligente da plataforma, disponível nos planos pagos. Cada resposta concluída consome 1 crédito geral.",
   )
   .replace(
     "Quando os créditos se esgotam, as funcionalidades ficam pausadas até a renovação mensal. Você pode fazer upgrade a qualquer momento para obter mais créditos imediatamente.",
@@ -28,7 +28,7 @@ source = source
 
 for (const marker of [
   "Buscar Produtos consome 5 créditos",
-  "IAttom Help conta 1 mensagem respondida com sucesso",
+  "Cada resposta concluída consome 1 crédito geral",
   "Cada imagem gerada consome 1 unidade de imagem",
   "cada vídeo com efeito consome 1 unidade de vídeo",
 ]) {
